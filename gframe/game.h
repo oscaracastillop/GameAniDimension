@@ -180,6 +180,9 @@ struct main_menu_panel_elements {
 	irr::gui::IGUIStaticText* stLobbyLogText[3]{ nullptr };
 	irr::gui::IGUIStaticText* stLobbyLogTime[3]{ nullptr };
 	irr::gui::IGUIStaticText* wLobbyPlayerCard{ nullptr };
+	irr::gui::IGUIStaticText* wLobbyAvatarPanel{ nullptr };
+	irr::gui::IGUIStaticText* wLobbyBannerPanel{ nullptr };
+	irr::gui::IGUIImage* imgLobbyBanner{ nullptr };
 	irr::gui::IGUIStaticText* stLobbyAvatarPendingGift{ nullptr };
 	irr::gui::IGUIImage* imgLobbyPendingGift{ nullptr };
 	irr::gui::IGUIImage* imgLobbyAvatarBase{ nullptr };
