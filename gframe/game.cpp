@@ -342,6 +342,7 @@ void Game::Initialize() {
 
 	wLobbyBonusCard = env->addStaticText(L"", irr::core::recti(0, 0, 380, 116), false, false, wMainMenu, -1, true);
 	wLobbyBonusCard->setBackgroundColor(irr::video::SColor(185, 10, 15, 28));
+	wLobbyBonusCard->setVisible(false);
 
 	stLobbyBonusHeader = env->addStaticText(L"TUS BONOS ACTIVOS", irr::core::recti(0, 0, 340, 20), false, false, wLobbyBonusCard);
 	stLobbyBonusHeader->setOverrideColor(irr::video::SColor(255, 125, 211, 252));
@@ -363,6 +364,7 @@ void Game::Initialize() {
 
 	wLobbyTop3Card = env->addStaticText(L"", irr::core::recti(0, 0, 380, 100), false, false, wMainMenu, -1, true);
 	wLobbyTop3Card->setBackgroundColor(irr::video::SColor(185, 10, 15, 28));
+	wLobbyTop3Card->setVisible(false);
 
 	stLobbyTop3Header = env->addStaticText(L"TOP 3 DUELISTAS", irr::core::recti(0, 0, 340, 20), false, false, wLobbyTop3Card);
 	stLobbyTop3Header->setOverrideColor(irr::video::SColor(255, 192, 132, 252));
@@ -375,6 +377,7 @@ void Game::Initialize() {
 
 	wLobbyEventCard = env->addStaticText(L"", irr::core::recti(0, 0, 380, 74), false, false, wMainMenu, -1, true);
 	wLobbyEventCard->setBackgroundColor(irr::video::SColor(185, 10, 15, 28));
+	wLobbyEventCard->setVisible(false);
 
 	stLobbyEventHeader = env->addStaticText(L"EVENTOS", irr::core::recti(0, 0, 340, 20), false, false, wLobbyEventCard);
 	stLobbyEventHeader->setOverrideColor(irr::video::SColor(255, 251, 191, 36));
@@ -392,6 +395,7 @@ void Game::Initialize() {
 
 	wLobbyActivityCard = env->addStaticText(L"", irr::core::recti(0, 0, 380, 70), false, false, wMainMenu, -1, true);
 	wLobbyActivityCard->setBackgroundColor(irr::video::SColor(185, 10, 15, 28));
+	wLobbyActivityCard->setVisible(false);
 
 	stLobbyActivityHeader = env->addStaticText(L"LOGS", irr::core::recti(0, 0, 340, 20), false, false, wLobbyActivityCard);
 	stLobbyActivityHeader->setOverrideColor(irr::video::SColor(255, 52, 211, 153));
@@ -473,6 +477,7 @@ void Game::Initialize() {
 	// Center-Left Player Stats Panel
 	wLobbyPlayerCard = env->addStaticText(L"", irr::core::recti(0, 0, 240, 300), false, false, wMainMenu, -1, true);
 	wLobbyPlayerCard->setBackgroundColor(irr::video::SColor(185, 10, 15, 28));
+	wLobbyPlayerCard->setVisible(false);
 
 	stLobbyPlayerName = env->addStaticText(L"Duelista", irr::core::recti(0, 0, 240, 34), false, false, wLobbyPlayerCard);
 	stLobbyPlayerName->setOverrideColor(irr::video::SColor(255, 255, 255, 255));
@@ -3422,7 +3427,7 @@ void Game::ResizeMainMenuScreen() {
 		}
 		const int panelH = vipY + vipH + Scale(16);
 		wLobbyPlayerCard->setRelativePosition(irr::core::recti(infoX, panelY, infoX + infoW, panelY + panelH));
-		wLobbyPlayerCard->setVisible(true);
+		wLobbyPlayerCard->setVisible(false);
 	}
 	if(imgLobbyMedal) imgLobbyMedal->setVisible(false);
 	if(stLobbyMedalTitle) stLobbyMedalTitle->setVisible(false);
