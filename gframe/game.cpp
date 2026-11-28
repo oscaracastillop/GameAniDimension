@@ -488,12 +488,12 @@ void Game::Initialize() {
 	wLobbyPlayerCard->setVisible(false);
 
 	stLobbyPlayerName = env->addStaticText(L"Duelista", irr::core::recti(0, 0, 240, 28), false, false, wLobbyAvatarPanel);
-	stLobbyPlayerName->setTextAlignment(irr::gui::EGUIA_CENTER, irr::gui::EGUIA_CENTER);
+	stLobbyPlayerName->setTextAlignment(irr::gui::EGUIA_UPPERLEFT, irr::gui::EGUIA_CENTER);
 	stLobbyPlayerName->setOverrideColor(irr::video::SColor(255, 255, 255, 255));
 	if(loginTitleFont) stLobbyPlayerName->setOverrideFont(loginTitleFont);
 
 	stLobbyPlayerLevel = env->addStaticText(L"Nivel 1", irr::core::recti(0, 0, 220, 22), false, false, wLobbyAvatarPanel);
-	stLobbyPlayerLevel->setTextAlignment(irr::gui::EGUIA_CENTER, irr::gui::EGUIA_CENTER);
+	stLobbyPlayerLevel->setTextAlignment(irr::gui::EGUIA_LOWERRIGHT, irr::gui::EGUIA_CENTER);
 	stLobbyPlayerLevel->setOverrideColor(irr::video::SColor(255, 125, 211, 252));
 	if(loginUiFont) stLobbyPlayerLevel->setOverrideFont(loginUiFont);
 
@@ -3324,7 +3324,7 @@ void Game::ResizeMainMenuScreen() {
 	const int btnRowY = H - bottomPad - duelBtnH;
 
 	// Content area vertical boundaries (starts cleanly under welcome title)
-	const int contentY = welcomeY + Scale(32);
+	const int contentY = welcomeY + Scale(48);
 	const int contentBottomY = btnRowY - Scale(8);
 	const int contentH = std::max(Scale(180), contentBottomY - contentY);
 
@@ -3346,8 +3346,8 @@ void Game::ResizeMainMenuScreen() {
 		wLobbyAvatarPanel->setRelativePosition(irr::core::recti(padX, contentY, padX + avBoxW, contentY + avBoxH));
 		wLobbyAvatarPanel->setVisible(true);
 	}
-	const int labelAreaH = Scale(54);
-	const int maxAvH = std::max(Scale(120), avBoxH - labelAreaH - Scale(18));
+	const int labelAreaH = Scale(38);
+	const int maxAvH = std::max(Scale(120), avBoxH - labelAreaH - Scale(16));
 	const int maxAvW = std::max(Scale(120), avBoxW - Scale(20));
 	int avH = maxAvH;
 	int avW = (int)(avH * 0.72f);
@@ -3366,10 +3366,10 @@ void Game::ResizeMainMenuScreen() {
 		imgLobbyAvatar->setRelativePosition(irr::core::recti(avX, avY, avX + avW, avY + avH));
 	}
 	if(stLobbyPlayerName) {
-		stLobbyPlayerName->setRelativePosition(irr::core::recti(Scale(8), avBoxH - labelAreaH, avBoxW - Scale(8), avBoxH - Scale(28)));
+		stLobbyPlayerName->setRelativePosition(irr::core::recti(Scale(14), avBoxH - Scale(36), avBoxW / 2 + Scale(24), avBoxH - Scale(8)));
 	}
 	if(stLobbyPlayerLevel) {
-		stLobbyPlayerLevel->setRelativePosition(irr::core::recti(Scale(8), avBoxH - Scale(28), avBoxW - Scale(8), avBoxH - Scale(6)));
+		stLobbyPlayerLevel->setRelativePosition(irr::core::recti(avBoxW / 2, avBoxH - Scale(36), avBoxW - Scale(14), avBoxH - Scale(8)));
 	}
 	// Right Container: Dynamic Promotional Banner
 	const int bannerX = padX + avBoxW + Scale(16);
@@ -3399,7 +3399,7 @@ void Game::ResizeMainMenuScreen() {
 	const int infoW = std::min(Scale(340), leftTotalW - (infoX - padX));
 	const int panelY = contentY;
 
-	if(wLobbyPlayerCard) {
+	if(wLobbyPlayerCard && wLobbyPlayerCard->isVisible()) {
 		const int ipPadX = Scale(16);
 		int iy = Scale(12);
 
