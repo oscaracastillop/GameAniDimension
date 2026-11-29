@@ -293,6 +293,10 @@ bool MenuHandler::OnEvent(const irr::SEvent& event) {
 					mainGame->HighlightMedalIdx(id - BUTTON_MEDAL_HIGHLIGHT_0);
 				} else if(id >= BUTTON_REPLAY_ROW_0 && id <= BUTTON_REPLAY_ROW_MAX) {
 					mainGame->SelectReplayRow(mainGame->replayPage * 10 + (id - BUTTON_REPLAY_ROW_0));
+				} else if(id == BUTTON_LOBBY_BANNER_PREV) {
+					mainGame->SetLobbyBannerIndex(mainGame->lobbyBannerIndex - 1);
+				} else if(id == BUTTON_LOBBY_BANNER_NEXT) {
+					mainGame->SetLobbyBannerIndex(mainGame->lobbyBannerIndex + 1);
 				}
 				break;
 			}

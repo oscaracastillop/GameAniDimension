@@ -358,6 +358,7 @@ void Game::Initialize() {
 
 	wLobbyBonusCard = env->addStaticText(L"", irr::core::recti(0, 0, 380, 116), false, false, wMainMenu, -1, true);
 	wLobbyBonusCard->setBackgroundColor(irr::video::SColor(185, 10, 15, 28));
+	wLobbyBonusCard->setVisible(false);
 
 	stLobbyBonusHeader = env->addStaticText(L"TUS BONOS ACTIVOS", irr::core::recti(0, 0, 340, 20), false, false, wLobbyBonusCard);
 	stLobbyBonusHeader->setOverrideColor(irr::video::SColor(255, 125, 211, 252));
@@ -379,6 +380,7 @@ void Game::Initialize() {
 
 	wLobbyTop3Card = env->addStaticText(L"", irr::core::recti(0, 0, 380, 100), false, false, wMainMenu, -1, true);
 	wLobbyTop3Card->setBackgroundColor(irr::video::SColor(185, 10, 15, 28));
+	wLobbyTop3Card->setVisible(false);
 
 	stLobbyTop3Header = env->addStaticText(L"TOP 3 DUELISTAS", irr::core::recti(0, 0, 340, 20), false, false, wLobbyTop3Card);
 	stLobbyTop3Header->setOverrideColor(irr::video::SColor(255, 192, 132, 252));
@@ -391,6 +393,7 @@ void Game::Initialize() {
 
 	wLobbyEventCard = env->addStaticText(L"", irr::core::recti(0, 0, 380, 74), false, false, wMainMenu, -1, true);
 	wLobbyEventCard->setBackgroundColor(irr::video::SColor(185, 10, 15, 28));
+	wLobbyEventCard->setVisible(false);
 
 	stLobbyEventHeader = env->addStaticText(L"EVENTOS", irr::core::recti(0, 0, 340, 20), false, false, wLobbyEventCard);
 	stLobbyEventHeader->setOverrideColor(irr::video::SColor(255, 251, 191, 36));
@@ -408,6 +411,7 @@ void Game::Initialize() {
 
 	wLobbyActivityCard = env->addStaticText(L"", irr::core::recti(0, 0, 380, 70), false, false, wMainMenu, -1, true);
 	wLobbyActivityCard->setBackgroundColor(irr::video::SColor(185, 10, 15, 28));
+	wLobbyActivityCard->setVisible(false);
 
 	stLobbyActivityHeader = env->addStaticText(L"LOGS", irr::core::recti(0, 0, 340, 20), false, false, wLobbyActivityCard);
 	stLobbyActivityHeader->setOverrideColor(irr::video::SColor(255, 52, 211, 153));
@@ -474,7 +478,42 @@ void Game::Initialize() {
 		imgLobbyAvatarBase->setVisible(false);
 	}
 
-	imgLobbyAvatar = env->addImage(irr::core::recti(0, 0, 220, 300), wMainMenu, -1, 0, true);
+	wLobbyAvatarPanel = env->addStaticText(L"", irr::core::recti(0, 0, 260, 400), false, false, wMainMenu, -1, true);
+	wLobbyAvatarPanel->setBackgroundColor(irr::video::SColor(225, 8, 13, 26));
+	wLobbyBannerPanel = env->addStaticText(L"", irr::core::recti(0, 0, 640, 400), false, false, wMainMenu, -1, true);
+	wLobbyBannerPanel->setBackgroundColor(irr::video::SColor(225, 8, 13, 26));
+	imgLobbyBanner = env->addImage(irr::core::recti(2, 2, 638, 398), wLobbyBannerPanel, -1, 0, true);
+	imgLobbyBanner->setScaleImage(true);
+	lobbyBannerTextures.clear();
+	{
+		auto tryLoadBanner = [&](const char* pngP, const char* jpgP) {
+			if(auto t = driver->getTexture(pngP)) { lobbyBannerTextures.push_back(t); return; }
+			if(auto t = driver->getTexture(jpgP)) { lobbyBannerTextures.push_back(t); return; }
+		};
+		tryLoadBanner("textures/lobby_banner.png", "textures/lobby_banner.jpg");
+		tryLoadBanner("textures/lobby_banner_1.png", "textures/lobby_banner_1.jpg");
+		tryLoadBanner("textures/lobby_banner_2.png", "textures/lobby_banner_2.jpg");
+		tryLoadBanner("textures/lobby_banner_3.png", "textures/lobby_banner_3.jpg");
+		tryLoadBanner("textures/lobby_banner_4.png", "textures/lobby_banner_4.jpg");
+		tryLoadBanner("textures/lobby_banner_5.png", "textures/lobby_banner_5.jpg");
+	}
+	btnLobbyBannerPrev = env->addButton(irr::core::recti(0, 0, 32, 48), wLobbyBannerPanel, BUTTON_LOBBY_BANNER_PREV, L"<");
+	btnLobbyBannerNext = env->addButton(irr::core::recti(0, 0, 32, 48), wLobbyBannerPanel, BUTTON_LOBBY_BANNER_NEXT, L">");
+	for(auto* cb : { btnLobbyBannerPrev, btnLobbyBannerNext }) {
+		cb->setImage(tFlatBtnDark);
+		cb->setPressedImage(tFlatBtnDark);
+		cb->setScaleImage(true);
+		cb->setUseAlphaChannel(true);
+		cb->setDrawBorder(false);
+		cb->setOverrideColor(irr::video::SColor(255, 226, 232, 240));
+		if(loginUiFont) cb->setOverrideFont(loginUiFont);
+	}
+	stLobbyBannerDots = env->addStaticText(L"", irr::core::recti(0, 0, 140, 22), false, false, wLobbyBannerPanel);
+	stLobbyBannerDots->setTextAlignment(irr::gui::EGUIA_CENTER, irr::gui::EGUIA_CENTER);
+	stLobbyBannerDots->setOverrideColor(irr::video::SColor(255, 251, 191, 36));
+	if(loginCardDescFont) stLobbyBannerDots->setOverrideFont(loginCardDescFont);
+	SetLobbyBannerIndex(0);
+	imgLobbyAvatar = env->addImage(irr::core::recti(0, 0, 220, 300), wLobbyAvatarPanel, -1, 0, true);
 	imgLobbyAvatar->setScaleImage(true);
 	imgLobbyAvatar->setUseAlphaChannel(true);
 	if(auto defAv = LoadAvatarTexture("AVA-001.png"))
@@ -489,15 +528,18 @@ void Game::Initialize() {
 	// Center-Left Player Stats Panel
 	wLobbyPlayerCard = env->addStaticText(L"", irr::core::recti(0, 0, 240, 300), false, false, wMainMenu, -1, true);
 	wLobbyPlayerCard->setBackgroundColor(irr::video::SColor(185, 10, 15, 28));
+	wLobbyPlayerCard->setVisible(false);
 
-	stLobbyPlayerName = env->addStaticText(L"Duelista", irr::core::recti(0, 0, 240, 36), false, false, wLobbyPlayerCard);
+	stLobbyPlayerName = env->addStaticText(L"Duelista", irr::core::recti(0, 0, 240, 28), false, false, wLobbyAvatarPanel);
+	stLobbyPlayerName->setTextAlignment(irr::gui::EGUIA_UPPERLEFT, irr::gui::EGUIA_CENTER);
 	stLobbyPlayerName->setOverrideColor(irr::video::SColor(255, 255, 255, 255));
 	if(lobbyPlayerNameFont)
 		stLobbyPlayerName->setOverrideFont(lobbyPlayerNameFont);
 	else if(loginTitleFont)
 		stLobbyPlayerName->setOverrideFont(loginTitleFont);
 
-	stLobbyPlayerLevel = env->addStaticText(L"Nivel 1", irr::core::recti(0, 0, 220, 24), false, false, wLobbyPlayerCard);
+	stLobbyPlayerLevel = env->addStaticText(L"Nivel 1", irr::core::recti(0, 0, 220, 22), false, false, wLobbyAvatarPanel);
+	stLobbyPlayerLevel->setTextAlignment(irr::gui::EGUIA_LOWERRIGHT, irr::gui::EGUIA_CENTER);
 	stLobbyPlayerLevel->setOverrideColor(irr::video::SColor(255, 125, 211, 252));
 	if(loginUiFont) stLobbyPlayerLevel->setOverrideFont(loginUiFont);
 
@@ -3306,7 +3348,7 @@ void Game::ResizeLoginScreen() {
 	const int titleH = Scale(34);
 	const int lblH = Scale(22);
 	const int inputH = Scale(38);
-	const int statusH = Scale(24);
+	const int statusH = Scale(52);
 	const int btnH = Scale(40);
 	const int cardH = Scale(20) + titleH + Scale(16) + lblH + Scale(4) + inputH + Scale(12) + lblH + Scale(4) + inputH + Scale(12) + statusH + Scale(14) + btnH + Scale(22);
 	const int cardX = W - cardW - std::max(Scale(32), (int)(W * 0.045f));
@@ -3351,6 +3393,26 @@ void Game::ResizeLoginScreen() {
 		btnLoginExit->setRelativePosition(irr::core::recti(pad + submitW + gapBtn, y, pad + innerW, y + btnH));
 }
 
+void Game::SetLobbyBannerIndex(int idx) {
+	if(lobbyBannerTextures.empty()) {
+		if(btnLobbyBannerPrev) btnLobbyBannerPrev->setVisible(false);
+		if(btnLobbyBannerNext) btnLobbyBannerNext->setVisible(false);
+		if(stLobbyBannerDots) stLobbyBannerDots->setVisible(false);
+		return;
+	}
+	int n = (int)lobbyBannerTextures.size();
+	lobbyBannerIndex = ((idx % n) + n) % n;
+	if(imgLobbyBanner) imgLobbyBanner->setImage(lobbyBannerTextures[lobbyBannerIndex]);
+	lastLobbyBannerSwitch = std::chrono::steady_clock::now();
+	if(stLobbyBannerDots) {
+		std::wstring dots;
+		for(int i = 0; i < n; ++i) {
+			if(i > 0) dots += L"  ";
+			dots += (i == lobbyBannerIndex) ? L"\u25CF" : L"\u25CB";
+		}
+		stLobbyBannerDots->setText(dots.c_str());
+	}
+}
 void Game::ResizeMainMenuScreen() {
 	if(!wMainMenu)
 		return;
@@ -3391,7 +3453,7 @@ void Game::ResizeMainMenuScreen() {
 	const int btnRowY = H - bottomPad - duelBtnH;
 
 	// Content area vertical boundaries (starts cleanly under welcome title)
-	const int contentY = welcomeY + Scale(32);
+	const int contentY = welcomeY + Scale(48);
 	const int contentBottomY = btnRowY - Scale(8);
 	const int contentH = std::max(Scale(180), contentBottomY - contentY);
 
@@ -3405,42 +3467,71 @@ void Game::ResizeMainMenuScreen() {
 
 	const int leftTotalW = rightX - padX - Scale(16);
 
-	// 1. Leftmost: Avatar + Base Pedestal
-	int avW = (int)(contentH * 0.68f);
-	int avH = contentH;
+	// 1. Left Container: Avatar Card (no pedestal) + Name & Level
+	const int avBoxW = std::max(Scale(230), (int)((W - 2 * padX) * 0.27f));
+	const int avBoxH = contentH;
+	if(imgLobbyAvatarBase) imgLobbyAvatarBase->setVisible(false);
+	if(wLobbyAvatarPanel) {
+		wLobbyAvatarPanel->setRelativePosition(irr::core::recti(padX, contentY, padX + avBoxW, contentY + avBoxH));
+		wLobbyAvatarPanel->setVisible(true);
+	}
+	const int labelAreaH = Scale(38);
+	const int maxAvH = std::max(Scale(120), avBoxH - labelAreaH - Scale(16));
+	const int maxAvW = std::max(Scale(120), avBoxW - Scale(20));
+	int avH = maxAvH;
+	int avW = (int)(avH * 0.72f);
 	if(imgLobbyAvatar && imgLobbyAvatar->getImage()) {
 		auto osz = imgLobbyAvatar->getImage()->getOriginalSize();
 		if(osz.Width > 0 && osz.Height > 0)
 			avW = (int)((double)avH * osz.Width / osz.Height);
 	}
-	const int maxAvW = (int)(leftTotalW * 0.44f);
 	if(avW > maxAvW) {
 		if(avW > 0) avH = (int)((double)avH * maxAvW / avW);
 		avW = maxAvW;
 	}
-	const int avX = padX;
-	const int avY = contentY + std::max(0, (contentH - avH) / 2);
-
-	// Avatar Base (Pedestal) - placed firmly under avatar's feet
-	int baseH = 0;
-	int baseY = 0;
-	if(imgLobbyAvatarBase) {
-		if(imgLobbyAvatarBase->getImage()) {
-			const int baseW = (int)(avW * 1.35f);
-			baseH = (int)(baseW * 360.0f / 693.0f);
-			const int baseX = avX + (avW - baseW) / 2;
-			// Avatar feet are at avY + avH. Pedestal upper surface is placed directly under feet
-			baseY = avY + avH - (int)(baseH * 0.48f);
-			imgLobbyAvatarBase->setRelativePosition(irr::core::recti(baseX, baseY, baseX + baseW, baseY + baseH));
-			imgLobbyAvatarBase->setVisible(true);
-		} else {
-			imgLobbyAvatarBase->setVisible(false);
-		}
-	}
+	const int avX = (avBoxW - avW) / 2;
+	const int avY = Scale(10) + std::max(0, (maxAvH - avH) / 2);
 	if(imgLobbyAvatar) {
 		imgLobbyAvatar->setRelativePosition(irr::core::recti(avX, avY, avX + avW, avY + avH));
-		wMainMenu->bringToFront(imgLobbyAvatar);
 	}
+	if(stLobbyPlayerName) {
+		stLobbyPlayerName->setRelativePosition(irr::core::recti(Scale(14), avBoxH - Scale(36), avBoxW / 2 + Scale(24), avBoxH - Scale(8)));
+	}
+	if(stLobbyPlayerLevel) {
+		stLobbyPlayerLevel->setRelativePosition(irr::core::recti(avBoxW / 2, avBoxH - Scale(36), avBoxW - Scale(14), avBoxH - Scale(8)));
+	}
+	// Right Container: Dynamic Promotional Banner + Carousel
+	const int bannerX = padX + avBoxW + Scale(16);
+	const int bannerW = std::max(Scale(320), W - padX - bannerX);
+	if(stServerStatusLine) {
+		stServerStatusLine->setRelativePosition(irr::core::recti(bannerX, welcomeY, bannerX + bannerW, welcomeY + Scale(20)));
+	}
+	if(wLobbyBannerPanel) {
+		wLobbyBannerPanel->setRelativePosition(irr::core::recti(bannerX, contentY, bannerX + bannerW, contentY + contentH));
+		wLobbyBannerPanel->setVisible(true);
+	}
+	if(imgLobbyBanner) {
+		imgLobbyBanner->setRelativePosition(irr::core::recti(Scale(2), Scale(2), bannerW - Scale(2), contentH - Scale(2)));
+	}
+	const bool showCarousel = lobbyBannerTextures.size() > 1;
+	const int navBtnW = Scale(30), navBtnH = Scale(46);
+	const int navBtnY = (contentH - navBtnH) / 2;
+	if(btnLobbyBannerPrev) {
+		btnLobbyBannerPrev->setRelativePosition(irr::core::recti(Scale(8), navBtnY, Scale(8) + navBtnW, navBtnY + navBtnH));
+		btnLobbyBannerPrev->setVisible(showCarousel);
+		if(wLobbyBannerPanel) wLobbyBannerPanel->bringToFront(btnLobbyBannerPrev);
+	}
+	if(btnLobbyBannerNext) {
+		btnLobbyBannerNext->setRelativePosition(irr::core::recti(bannerW - Scale(8) - navBtnW, navBtnY, bannerW - Scale(8), navBtnY + navBtnH));
+		btnLobbyBannerNext->setVisible(showCarousel);
+		if(wLobbyBannerPanel) wLobbyBannerPanel->bringToFront(btnLobbyBannerNext);
+	}
+	if(stLobbyBannerDots) {
+		stLobbyBannerDots->setRelativePosition(irr::core::recti(bannerW / 2 - Scale(80), contentH - Scale(26), bannerW / 2 + Scale(80), contentH - Scale(6)));
+		stLobbyBannerDots->setVisible(showCarousel);
+		if(wLobbyBannerPanel) wLobbyBannerPanel->bringToFront(stLobbyBannerDots);
+	}
+	int baseH = 0, baseY = 0;
 
 	// Gift indicator below avatar pedestal
 	const int giftSz = Scale(24);
@@ -3455,7 +3546,7 @@ void Game::ResizeMainMenuScreen() {
 	const int infoW = std::min(Scale(330), leftTotalW - (infoX - padX));
 	const int panelY = contentY;
 
-	if(wLobbyPlayerCard) {
+	if(wLobbyPlayerCard && wLobbyPlayerCard->isVisible()) {
 		const int ipPadX = Scale(16);
 		int iy = Scale(12);
 
@@ -3467,7 +3558,7 @@ void Game::ResizeMainMenuScreen() {
 			stLobbyPlayerLevel->setRelativePosition(irr::core::recti(ipPadX, iy, infoW - ipPadX, iy + Scale(22)));
 			iy += Scale(34);
 		}
-		if(stLobbyExpTrack) {
+		if(wLobbyPlayerCard && wLobbyPlayerCard->isVisible() && stLobbyExpTrack) {
 			const int expTrackW = infoW - 2 * ipPadX;
 			stLobbyExpTrack->setRelativePosition(irr::core::recti(ipPadX, iy, ipPadX + expTrackW, iy + Scale(8)));
 			iy += Scale(14);
@@ -3504,7 +3595,7 @@ void Game::ResizeMainMenuScreen() {
 		}
 		const int panelH = vipY + vipH + Scale(16);
 		wLobbyPlayerCard->setRelativePosition(irr::core::recti(infoX, panelY, infoX + infoW, panelY + panelH));
-		wLobbyPlayerCard->setVisible(true);
+		wLobbyPlayerCard->setVisible(false);
 	}
 	if(imgLobbyMedal) imgLobbyMedal->setVisible(false);
 	if(stLobbyMedalTitle) stLobbyMedalTitle->setVisible(false);
@@ -10422,6 +10513,9 @@ bool Game::MainLoop() {
 				FetchLobbyStatsAsync();
 			}
 			wasMainMenuVisible = menuVis;
+			if(menuVis && lobbyBannerTextures.size() > 1 && std::chrono::duration_cast<std::chrono::seconds>(now - lastLobbyBannerSwitch).count() >= 7) {
+				SetLobbyBannerIndex(lobbyBannerIndex + 1);
+			}
 			static auto lastHeartbeat = std::chrono::steady_clock::now();
 			if(isLoggedIn && !sessionToken.empty() && std::chrono::duration_cast<std::chrono::seconds>(now - lastHeartbeat).count() >= 15) {
 				lastHeartbeat = now;
@@ -10628,7 +10722,11 @@ bool Game::MainLoop() {
 						(wReplay && wReplay->isVisible()) ||
 						(wAdventureMode && wAdventureMode->isVisible());
 				};
-				if(isProfileSectionVisible() && tBgInterfaces) {
+				static irr::video::ITexture* tLobbyCircuits = nullptr;
+				if(!tLobbyCircuits && driver) tLobbyCircuits = driver->getTexture("textures/bg_lobby_circuits.jpg");
+				if(wMainMenu && wMainMenu->isVisible() && tLobbyCircuits) {
+					DrawBackImage(tLobbyCircuits, resized);
+				} else if(isProfileSectionVisible() && tBgInterfaces) {
 					DrawBackImage(tBgInterfaces, resized);
 				} else {
 					// Fondo degradado oscuro estilo web para Lobby, Perfil, Tienda, Buzon, Medallas, Eventos y Clanes
@@ -10781,6 +10879,8 @@ bool Game::MainLoop() {
 		}
 		if(!dInfo.isInDuel && !is_building && isEcosystemVisible()) {
 			if(wMainMenu && wMainMenu->isVisible()) {
+				drawNeon(wLobbyAvatarPanel, irr::video::SColor(210, 56, 189, 248));
+				drawNeon(wLobbyBannerPanel, irr::video::SColor(210, 251, 191, 36));
 				drawNeon(wLobbyPlayerCard, irr::video::SColor(180, 56, 189, 248));
 				drawNeon(wLobbyBonusCard, irr::video::SColor(180, 56, 189, 248));
 				drawNeon(wLobbyTop3Card, irr::video::SColor(180, 192, 132, 252));
@@ -10795,7 +10895,7 @@ bool Game::MainLoop() {
 				drawNeon(btnLobbyDeck, irr::video::SColor(200, 56, 189, 248));
 				drawNeon(btnLobbyQuickDuel, irr::video::SColor(220, 251, 191, 36));
 
-				if(stLobbyExpTrack) {
+				if(wLobbyPlayerCard && wLobbyPlayerCard->isVisible() && stLobbyExpTrack) {
 					auto tr = stLobbyExpTrack->getAbsolutePosition();
 					double pct = std::max(0.0, std::min(100.0, lobbyPlayerExpPct));
 					int fillW = (int)((double)tr.getWidth() * pct / 100.0);
