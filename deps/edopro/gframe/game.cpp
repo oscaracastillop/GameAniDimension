@@ -555,16 +555,18 @@ void Game::Initialize() {
 	wLobbyPlayerCard->setBackgroundColor(irr::video::SColor(185, 10, 15, 28));
 	wLobbyPlayerCard->setVisible(false);
 
-	stLobbyPlayerName = env->addStaticText(L"Duelista", irr::core::recti(0, 0, 240, 28), false, false, wLobbyAvatarPanel);
-	stLobbyPlayerName->setTextAlignment(irr::gui::EGUIA_UPPERLEFT, irr::gui::EGUIA_CENTER);
+	stLobbyPlayerName = env->addStaticText(L"Duelista", irr::core::recti(0, 0, 240, 32), false, false, wLobbyAvatarPanel, -1, true);
+	stLobbyPlayerName->setBackgroundColor(irr::video::SColor(225, 10, 16, 32));
+	stLobbyPlayerName->setTextAlignment(irr::gui::EGUIA_CENTER, irr::gui::EGUIA_CENTER);
 	stLobbyPlayerName->setOverrideColor(irr::video::SColor(255, 255, 255, 255));
 	if(lobbyPlayerNameFont)
 		stLobbyPlayerName->setOverrideFont(lobbyPlayerNameFont);
 	else if(loginTitleFont)
 		stLobbyPlayerName->setOverrideFont(loginTitleFont);
 
-	stLobbyPlayerLevel = env->addStaticText(L"Nivel 1", irr::core::recti(0, 0, 220, 22), false, false, wLobbyAvatarPanel);
-	stLobbyPlayerLevel->setTextAlignment(irr::gui::EGUIA_LOWERRIGHT, irr::gui::EGUIA_CENTER);
+	stLobbyPlayerLevel = env->addStaticText(L"Nivel 1", irr::core::recti(0, 0, 220, 32), false, false, wLobbyAvatarPanel, -1, true);
+	stLobbyPlayerLevel->setBackgroundColor(irr::video::SColor(225, 10, 16, 32));
+	stLobbyPlayerLevel->setTextAlignment(irr::gui::EGUIA_CENTER, irr::gui::EGUIA_CENTER);
 	stLobbyPlayerLevel->setOverrideColor(irr::video::SColor(255, 125, 211, 252));
 	if(loginUiFont) stLobbyPlayerLevel->setOverrideFont(loginUiFont);
 
@@ -3548,10 +3550,10 @@ void Game::ResizeMainMenuScreen() {
 		imgLobbyAvatar->setRelativePosition(irr::core::recti(avX, avY, avX + avW, avY + avH));
 	}
 	if(stLobbyPlayerName) {
-		stLobbyPlayerName->setRelativePosition(irr::core::recti(Scale(14), avBoxH - Scale(36), avBoxW / 2 + Scale(24), avBoxH - Scale(8)));
+		stLobbyPlayerName->setRelativePosition(irr::core::recti(Scale(10), avBoxH - Scale(40), avBoxW / 2 + Scale(16), avBoxH - Scale(8)));
 	}
 	if(stLobbyPlayerLevel) {
-		stLobbyPlayerLevel->setRelativePosition(irr::core::recti(avBoxW / 2, avBoxH - Scale(36), avBoxW - Scale(14), avBoxH - Scale(8)));
+		stLobbyPlayerLevel->setRelativePosition(irr::core::recti(avBoxW / 2 + Scale(24), avBoxH - Scale(40), avBoxW - Scale(10), avBoxH - Scale(8)));
 	}
 	// Right Container: Dynamic Promotional Banner + Carousel
 	const int bannerX = padX + avBoxW + Scale(16);
@@ -10970,6 +10972,8 @@ bool Game::MainLoop() {
 		if(!dInfo.isInDuel && !is_building && isEcosystemVisible()) {
 			if(wMainMenu && wMainMenu->isVisible()) {
 				drawNeon(wLobbyAvatarPanel, irr::video::SColor(210, 56, 189, 248));
+				drawNeon(stLobbyPlayerName, irr::video::SColor(220, 56, 189, 248));
+				drawNeon(stLobbyPlayerLevel, irr::video::SColor(220, 251, 191, 36));
 				drawNeon(wLobbyBannerPanel, irr::video::SColor(210, 251, 191, 36));
 				drawNeon(wLobbyPlayerCard, irr::video::SColor(180, 56, 189, 248));
 				drawNeon(wLobbyBonusCard, irr::video::SColor(180, 56, 189, 248));
