@@ -181,6 +181,12 @@ struct main_menu_panel_elements {
 	irr::gui::IGUIStaticText* stLobbyLogTime[3]{ nullptr };
 	irr::gui::IGUIStaticText* wLobbyPlayerCard{ nullptr };
 	irr::gui::IGUIStaticText* wLobbyAvatarPanel{ nullptr };
+	irr::gui::IGUIImage* imgLobbyAvatarBg{ nullptr };
+	irr::gui::IGUIButton* btnLobbyLogs{ nullptr };
+	irr::gui::IGUIStaticText* wLobbyLogsModal{ nullptr };
+	irr::gui::IGUIStaticText* stLobbyLogsTitle{ nullptr };
+	irr::gui::IGUIListBox* lstLobbyLogs{ nullptr };
+	irr::gui::IGUIButton* btnLobbyLogsClose{ nullptr };
 	irr::gui::IGUIStaticText* wLobbyBannerPanel{ nullptr };
 	irr::gui::IGUIImage* imgLobbyBanner{ nullptr };
 	irr::gui::IGUIButton* btnLobbyBannerPrev{ nullptr };
@@ -1107,6 +1113,7 @@ public:
 	irr::gui::IGUIButton* btnLoginExit{ nullptr };
 	void ResizeLoginScreen();
 	void SetLobbyBannerIndex(int idx);
+	void OpenLobbyLogsModal();
 	void ResizeMainMenuScreen();
 	void ResizeTopNavBar();
 	void ShowTopNavBar(bool show);
