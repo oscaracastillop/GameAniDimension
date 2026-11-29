@@ -3239,7 +3239,7 @@ void Game::ResizeLoginScreen() {
 	const int titleH = Scale(34);
 	const int lblH = Scale(22);
 	const int inputH = Scale(38);
-	const int statusH = Scale(24);
+	const int statusH = Scale(52);
 	const int btnH = Scale(40);
 	const int cardH = Scale(20) + titleH + Scale(16) + lblH + Scale(4) + inputH + Scale(12) + lblH + Scale(4) + inputH + Scale(12) + statusH + Scale(14) + btnH + Scale(22);
 	const int cardX = W - cardW - std::max(Scale(32), (int)(W * 0.045f));
