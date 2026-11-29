@@ -189,7 +189,6 @@ struct main_menu_panel_elements {
 	std::vector<irr::video::ITexture*> lobbyBannerTextures;
 	int lobbyBannerIndex{ 0 };
 	std::chrono::steady_clock::time_point lastLobbyBannerSwitch{};
-	void SetLobbyBannerIndex(int idx);
 	irr::gui::IGUIStaticText* stLobbyAvatarPendingGift{ nullptr };
 	irr::gui::IGUIImage* imgLobbyPendingGift{ nullptr };
 	irr::gui::IGUIImage* imgLobbyAvatarBase{ nullptr };
@@ -1110,6 +1109,7 @@ public:
 	irr::gui::IGUIButton* btnLoginSubmit{ nullptr };
 	irr::gui::IGUIButton* btnLoginExit{ nullptr };
 	void ResizeLoginScreen();
+	void SetLobbyBannerIndex(int idx);
 	void ResizeMainMenuScreen();
 	void ResizeTopNavBar();
 	void ShowTopNavBar(bool show);
