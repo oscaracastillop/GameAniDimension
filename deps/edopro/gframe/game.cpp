@@ -463,6 +463,8 @@ void Game::Initialize() {
 	applyBtnStyle(btnLobbyTutorials, L"Ranking");
 	btnLobbySettings = env->addButton(irr::core::recti(0, 0, 100, 36), wMainMenu, BUTTON_SHOW_SETTINGS, L"Ajustes");
 	applyBtnStyle(btnLobbySettings, L"Ajustes");
+	btnLobbyLogs = env->addButton(irr::core::recti(0, 0, 100, 36), wMainMenu, BUTTON_LOBBY_LOGS, L"Logs");
+	applyBtnStyle(btnLobbyLogs, L"Logs");
 
 	// Left: Avatar Base Pedestal (Created BEFORE Avatar so Avatar renders ON TOP of it!)
 	stLobbyWelcomeTitle = env->addStaticText(L"BIENVENIDO AL MULTIVERSO", irr::core::recti(0, 0, 450, 34), false, false, wMainMenu);
@@ -480,6 +482,28 @@ void Game::Initialize() {
 
 	wLobbyAvatarPanel = env->addStaticText(L"", irr::core::recti(0, 0, 260, 400), false, false, wMainMenu, -1, true);
 	wLobbyAvatarPanel->setBackgroundColor(irr::video::SColor(225, 8, 13, 26));
+	imgLobbyAvatarBg = env->addImage(irr::core::recti(2, 2, 258, 398), wLobbyAvatarPanel, -1, 0, true);
+	imgLobbyAvatarBg->setScaleImage(true);
+	{
+		irr::video::ITexture* avBgTex = driver->getTexture("textures/loby_avatar.png");
+		if(!avBgTex) avBgTex = driver->getTexture("textures/lobby_avatar.png");
+		if(!avBgTex) avBgTex = driver->getTexture("textures/loby_avatar.jpg");
+		if(avBgTex) {
+			imgLobbyAvatarBg->setImage(avBgTex);
+		} else {
+			imgLobbyAvatarBg->setVisible(false);
+		}
+	}
+	wLobbyLogsModal = env->addStaticText(L"", irr::core::recti(0, 0, 720, 420), false, false, 0, -1, true);
+	wLobbyLogsModal->setBackgroundColor(irr::video::SColor(255, 10, 16, 32));
+	wLobbyLogsModal->setVisible(false);
+	stLobbyLogsTitle = env->addStaticText(L"REGISTRO DE ACTIVIDAD RECIENTE", irr::core::recti(20, 14, 700, 44), false, false, wLobbyLogsModal);
+	stLobbyLogsTitle->setOverrideColor(irr::video::SColor(255, 56, 189, 248));
+	stLobbyLogsTitle->setTextAlignment(irr::gui::EGUIA_CENTER, irr::gui::EGUIA_CENTER);
+	lstLobbyLogs = env->addListBox(irr::core::recti(20, 52, 700, 356), wLobbyLogsModal, -1, true);
+	lstLobbyLogs->setItemHeight(Scale(30));
+	btnLobbyLogsClose = env->addButton(irr::core::recti(290, 366, 430, 404), wLobbyLogsModal, BUTTON_LOBBY_LOGS_CLOSE, L"Cerrar");
+	applyBtnStyle(btnLobbyLogsClose, L"Cerrar");
 	wLobbyBannerPanel = env->addStaticText(L"", irr::core::recti(0, 0, 640, 400), false, false, wMainMenu, -1, true);
 	wLobbyBannerPanel->setBackgroundColor(irr::video::SColor(225, 8, 13, 26));
 	imgLobbyBanner = env->addImage(irr::core::recti(2, 2, 638, 398), wLobbyBannerPanel, -1, 0, true);
@@ -3414,6 +3438,30 @@ void Game::SetLobbyBannerIndex(int idx) {
 		stLobbyBannerDots->setText(dots.c_str());
 	}
 }
+void Game::OpenLobbyLogsModal() {
+	if(!wLobbyLogsModal || !lstLobbyLogs) return;
+	lstLobbyLogs->clear();
+	std::vector<LobbyLogEntry> logsCopy;
+	{
+		std::lock_guard<std::mutex> lk(lobbyStatsMutex);
+		logsCopy = lobbyLogs;
+	}
+	if(logsCopy.empty()) {
+		lstLobbyLogs->addItem(L"Aun no hay registros de actividad recientes.");
+	} else {
+		const size_t maxLogs = std::min<size_t>(logsCopy.size(), 10);
+		for(size_t i = 0; i < maxLogs; ++i) {
+			std::wstring line = logsCopy[i].time.empty()
+				? logsCopy[i].text
+				: (L"[" + logsCopy[i].time + L"]  " + logsCopy[i].text);
+			irr::u32 idx = lstLobbyLogs->addItem(line.c_str());
+			lstLobbyLogs->setItemOverrideColor(idx, irr::gui::EGUI_LBC_TEXT, irr::video::SColor(255, 226, 232, 240));
+		}
+	}
+	ResizeMainMenuScreen();
+	wLobbyLogsModal->setVisible(true);
+	env->getRootGUIElement()->bringToFront(wLobbyLogsModal);
+}
 void Game::ResizeMainMenuScreen() {
 	if(!wMainMenu)
 		return;
@@ -3492,6 +3540,10 @@ void Game::ResizeMainMenuScreen() {
 	}
 	const int avX = (avBoxW - avW) / 2;
 	const int avY = Scale(10) + std::max(0, (maxAvH - avH) / 2);
+	if(imgLobbyAvatarBg) {
+		imgLobbyAvatarBg->setRelativePosition(irr::core::recti(Scale(2), Scale(2), avBoxW - Scale(2), avBoxH - Scale(2)));
+		if(wLobbyAvatarPanel) wLobbyAvatarPanel->sendToBack(imgLobbyAvatarBg);
+	}
 	if(imgLobbyAvatar) {
 		imgLobbyAvatar->setRelativePosition(irr::core::recti(avX, avY, avX + avW, avY + avH));
 	}
@@ -3710,6 +3762,27 @@ void Game::ResizeMainMenuScreen() {
 	}
 	if(btnLobbySettings) {
 		btnLobbySettings->setRelativePosition(irr::core::recti(curBtnR - normBtnW, btnYNorm, curBtnR, btnYNorm + normBtnH));
+		curBtnR -= (normBtnW + normBtnGap);
+	}
+	if(btnLobbyLogs) {
+		btnLobbyLogs->setRelativePosition(irr::core::recti(curBtnR - normBtnW, btnYNorm, curBtnR, btnYNorm + normBtnH));
+	}
+	if(wLobbyLogsModal) {
+		const int modalW = std::min(Scale(740), W - Scale(60));
+		const int modalH = std::min(Scale(420), H - Scale(100));
+		const int modalX = (W - modalW) / 2;
+		const int modalY = (H - modalH) / 2;
+		wLobbyLogsModal->setRelativePosition(irr::core::recti(modalX, modalY, modalX + modalW, modalY + modalH));
+		if(stLobbyLogsTitle)
+			stLobbyLogsTitle->setRelativePosition(irr::core::recti(Scale(16), Scale(12), modalW - Scale(16), Scale(42)));
+		if(lstLobbyLogs) {
+			lstLobbyLogs->setRelativePosition(irr::core::recti(Scale(18), Scale(50), modalW - Scale(18), modalH - Scale(62)));
+			lstLobbyLogs->setItemHeight(Scale(30));
+		}
+		if(btnLobbyLogsClose) {
+			const int cw = Scale(130), ch = Scale(36);
+			btnLobbyLogsClose->setRelativePosition(irr::core::recti((modalW - cw) / 2, modalH - Scale(48), (modalW + cw) / 2, modalH - Scale(48) + ch));
+		}
 	}
 
 	// Settings gear button at bottom-left corner
@@ -5055,6 +5128,7 @@ irr::video::ITexture* Game::LoadMedalTexture(int npcLevel) {
 
 void Game::HideAllEcosystemScreens() {
 	if(wMainMenu) wMainMenu->setVisible(false);
+	if(wLobbyLogsModal) wLobbyLogsModal->setVisible(false);
 	if(wStoreMenu) wStoreMenu->setVisible(false);
 	if(wStoreDonations) wStoreDonations->setVisible(false);
 	if(wStoreAvatars) wStoreAvatars->setVisible(false);
@@ -10822,7 +10896,7 @@ bool Game::MainLoop() {
 		irr::gui::IGUIElement* activeModals[] = {
 			wCardSelect, wCardDisplay, wQuery, wOptions, wPosSelect, wFTSelect,
 			wMyAvaHelpModal, wAvatarPreviewOverlay, wPackRevealOverlay, wPackPoolOverlay,
-			wConfirmPurchase, gSettings.window, wMessage, wACMessage, wFileSave
+			wConfirmPurchase, gSettings.window, wMessage, wACMessage, wFileSave, wLobbyLogsModal
 		};
 
 		auto drawNeon = [&](irr::gui::IGUIElement* el, irr::video::SColor col) {
@@ -10845,7 +10919,22 @@ bool Game::MainLoop() {
 				}
 			}
 		};
-		if(!dInfo.isInDuel && wDuelReward && wDuelReward->isVisible()) {
+		if(!dInfo.isInDuel && wLobbyLogsModal && wLobbyLogsModal->isVisible()) {
+			auto rw = wLobbyLogsModal->getAbsolutePosition();
+			const irr::s32 W = window_size.Width;
+			const irr::s32 H = window_size.Height;
+			const irr::video::SColor dimCol(225, 4, 6, 14);
+			if(rw.UpperLeftCorner.Y > 0)
+				driver->draw2DRectangle(dimCol, irr::core::recti(0, 0, W, rw.UpperLeftCorner.Y));
+			if(rw.LowerRightCorner.Y < H)
+				driver->draw2DRectangle(dimCol, irr::core::recti(0, rw.LowerRightCorner.Y, W, H));
+			if(rw.UpperLeftCorner.X > 0)
+				driver->draw2DRectangle(dimCol, irr::core::recti(0, rw.UpperLeftCorner.Y, rw.UpperLeftCorner.X, rw.LowerRightCorner.Y));
+			if(rw.LowerRightCorner.X < W)
+				driver->draw2DRectangle(dimCol, irr::core::recti(rw.LowerRightCorner.X, rw.UpperLeftCorner.Y, W, rw.LowerRightCorner.Y));
+			drawNeon(wLobbyLogsModal, irr::video::SColor(240, 56, 189, 248));
+			drawNeon(btnLobbyLogsClose, irr::video::SColor(240, 56, 189, 248));
+		}		if(!dInfo.isInDuel && wDuelReward && wDuelReward->isVisible()) {
 			auto rw = wDuelReward->getAbsolutePosition();
 			const irr::s32 W = window_size.Width;
 			const irr::s32 H = window_size.Height;
@@ -10890,6 +10979,7 @@ bool Game::MainLoop() {
 
 				drawNeon(btnLobbyTutorials, irr::video::SColor(200, 192, 132, 252));
 				drawNeon(btnLobbySettings, irr::video::SColor(200, 56, 189, 248));
+				drawNeon(btnLobbyLogs, irr::video::SColor(200, 52, 211, 153));
 				drawNeon(btnLobbyReplays, irr::video::SColor(200, 56, 189, 248));
 				drawNeon(btnLobbyStore, irr::video::SColor(200, 52, 211, 153));
 				drawNeon(btnLobbyEvents, irr::video::SColor(200, 251, 191, 36));

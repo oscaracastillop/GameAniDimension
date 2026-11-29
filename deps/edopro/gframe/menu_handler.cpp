@@ -300,6 +300,14 @@ bool MenuHandler::OnEvent(const irr::SEvent& event) {
 				}
 				break;
 			}
+			case BUTTON_LOBBY_LOGS: {
+				mainGame->OpenLobbyLogsModal();
+				break;
+			}
+			case BUTTON_LOBBY_LOGS_CLOSE: {
+				if(mainGame->wLobbyLogsModal) mainGame->wLobbyLogsModal->setVisible(false);
+				break;
+			}
 			case BUTTON_STORE_OPEN:
 			case BUTTON_NAV_TIENDA: {
 				mainGame->HideAllEcosystemScreens();
