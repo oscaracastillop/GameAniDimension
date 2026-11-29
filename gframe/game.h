@@ -183,6 +183,13 @@ struct main_menu_panel_elements {
 	irr::gui::IGUIStaticText* wLobbyAvatarPanel{ nullptr };
 	irr::gui::IGUIStaticText* wLobbyBannerPanel{ nullptr };
 	irr::gui::IGUIImage* imgLobbyBanner{ nullptr };
+	irr::gui::IGUIButton* btnLobbyBannerPrev{ nullptr };
+	irr::gui::IGUIButton* btnLobbyBannerNext{ nullptr };
+	irr::gui::IGUIStaticText* stLobbyBannerDots{ nullptr };
+	std::vector<irr::video::ITexture*> lobbyBannerTextures;
+	int lobbyBannerIndex{ 0 };
+	std::chrono::steady_clock::time_point lastLobbyBannerSwitch{};
+	void SetLobbyBannerIndex(int idx);
 	irr::gui::IGUIStaticText* stLobbyAvatarPendingGift{ nullptr };
 	irr::gui::IGUIImage* imgLobbyPendingGift{ nullptr };
 	irr::gui::IGUIImage* imgLobbyAvatarBase{ nullptr };
