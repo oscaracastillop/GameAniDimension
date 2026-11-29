@@ -475,11 +475,12 @@ void Game::Initialize() {
 			if(auto t = driver->getTexture(jpgP)) { lobbyBannerTextures.push_back(t); return; }
 		};
 		tryLoadBanner("textures/lobby_banner.png", "textures/lobby_banner.jpg");
-		tryLoadBanner("textures/lobby_banner_1.png", "textures/lobby_banner_1.jpg");
-		tryLoadBanner("textures/lobby_banner_2.png", "textures/lobby_banner_2.jpg");
-		tryLoadBanner("textures/lobby_banner_3.png", "textures/lobby_banner_3.jpg");
-		tryLoadBanner("textures/lobby_banner_4.png", "textures/lobby_banner_4.jpg");
-		tryLoadBanner("textures/lobby_banner_5.png", "textures/lobby_banner_5.jpg");
+		for(int bi = 1; bi <= 5; ++bi) {
+			size_t before = lobbyBannerTextures.size();
+			tryLoadBanner(epro::format("textures/lobby_banner_{}.png", bi).c_str(), epro::format("textures/lobby_banner_{}.jpg", bi).c_str());
+			if(lobbyBannerTextures.size() == before)
+				tryLoadBanner(epro::format("textures/lobby_banner{}.png", bi).c_str(), epro::format("textures/lobby_banner{}.jpg", bi).c_str());
+		}
 	}
 	btnLobbyBannerPrev = env->addButton(irr::core::recti(0, 0, 32, 48), wLobbyBannerPanel, BUTTON_LOBBY_BANNER_PREV, L"<");
 	btnLobbyBannerNext = env->addButton(irr::core::recti(0, 0, 32, 48), wLobbyBannerPanel, BUTTON_LOBBY_BANNER_NEXT, L">");
