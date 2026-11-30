@@ -1100,7 +1100,7 @@ void Game::Initialize() {
 	defaultStrings.emplace_back(btnClearDeck, 1304);
 	btnDeleteDeck = AlignElementWithParent(env->addButton(Scale(225, 95, 290, 120), wDeckEdit, BUTTON_DELETE_DECK, gDataManager->GetSysString(1308).data()));
 	defaultStrings.emplace_back(btnDeleteDeck, 1308);
-	btnSellCard = AlignElementWithParent(env->addButton(Scale(918, 136, 1020, 158), nullptr, BUTTON_SELL_CARD, L"Vender"));
+	btnSellCard = AlignElementWithParent(env->addButton(Scale(205, 140, 295, 180), nullptr, BUTTON_SELL_CARD, L"Vender"));
 	btnSellCard->setVisible(false);
 	btnSellCard->setEnabled(false);
 	btnSideOK = AlignElementWithParent(env->addButton(Scale(510, 40, 820, 80), nullptr, BUTTON_SIDE_OK, gDataManager->GetSysString(1334).data()));
