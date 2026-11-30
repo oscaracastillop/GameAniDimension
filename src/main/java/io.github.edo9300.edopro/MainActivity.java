@@ -336,15 +336,24 @@ public class MainActivity extends Activity {
 		new Thread(new Runnable() {
 			@Override
 			public void run() {
+				String errorMessage = null;
 				try {
+					runOnUiThread(new Runnable() {
+						@Override
+						public void run() {
+							if (statusText != null) statusText.setText("Conectando con el servidor de Ani Dimension...");
+							if (progressBar != null) progressBar.setIndeterminate(true);
+						}
+					});
+
 					String apiUrl = "https://anidimension.online";
 					String manifestUrl = apiUrl + "/api/updates/manifest?platform=android";
 					URL url = new URL(manifestUrl);
 					HttpURLConnection conn = null;
 					try {
 						conn = (HttpURLConnection) url.openConnection();
-						conn.setConnectTimeout(2000);
-						conn.setReadTimeout(3500);
+						conn.setConnectTimeout(10000);
+						conn.setReadTimeout(20000);
 						conn.setRequestMethod("GET");
 						if (conn.getResponseCode() != 200) {
 							throw new Exception("HTTP " + conn.getResponseCode());
@@ -354,109 +363,187 @@ public class MainActivity extends Activity {
 						apiUrl = "http://66.92.168.136:8080";
 						url = new URL(apiUrl + "/api/updates/manifest?platform=android");
 						conn = (HttpURLConnection) url.openConnection();
-						conn.setConnectTimeout(2000);
-						conn.setReadTimeout(3500);
+						conn.setConnectTimeout(10000);
+						conn.setReadTimeout(20000);
 						conn.setRequestMethod("GET");
+						if (conn.getResponseCode() != 200) {
+							throw new Exception("HTTP " + conn.getResponseCode());
+						}
 					}
-					if (conn.getResponseCode() == 200) {
-						BufferedReader reader = new BufferedReader(new InputStreamReader(conn.getInputStream()));
-						StringBuilder sb = new StringBuilder();
-						String line;
-						while ((line = reader.readLine()) != null) {
-							sb.append(line);
+
+					BufferedReader reader = new BufferedReader(new InputStreamReader(conn.getInputStream()));
+					StringBuilder sb = new StringBuilder();
+					String line;
+					while ((line = reader.readLine()) != null) {
+						sb.append(line);
+					}
+					reader.close();
+					JSONObject json = new JSONObject(sb.toString());
+					JSONArray files = json.optJSONArray("files");
+					if (files == null || working_directory == null) {
+						throw new Exception("Manifiesto de actualización inválido.");
+					}
+
+					final List<JSONObject> filesToDownload = new ArrayList<>();
+					for (int i = 0; i < files.length(); i++) {
+						JSONObject fileObj = files.getJSONObject(i);
+						String relPath = fileObj.getString("path");
+						if (relPath.endsWith(".apk") || relPath.endsWith(".exe") || relPath.endsWith(".zip") || relPath.contains("AniDimension-Android")) {
+							continue;
 						}
-						reader.close();
-						JSONObject json = new JSONObject(sb.toString());
-						JSONArray files = json.optJSONArray("files");
-						if (files != null && working_directory != null) {
-							List<JSONObject> filesToDownload = new ArrayList<>();
-							for (int i = 0; i < files.length(); i++) {
-								JSONObject fileObj = files.getJSONObject(i);
-								String relPath = fileObj.getString("path");
-								if (relPath.endsWith(".apk") || relPath.endsWith(".exe") || relPath.endsWith(".zip") || relPath.contains("AniDimension-Android")) {
-									continue;
-								}
-								String remoteMd5 = fileObj.getString("md5");
-								File localFile = new File(working_directory, relPath);
-								boolean needsDownload = !localFile.exists();
-								if (!needsDownload) {
-									String localMd5 = calculateMD5(localFile);
-									if (!remoteMd5.equalsIgnoreCase(localMd5)) {
-										needsDownload = true;
-									}
-								}
-								if (needsDownload) {
-									filesToDownload.add(fileObj);
-								}
-							}
-
-							if (!filesToDownload.isEmpty()) {
-								final int total = filesToDownload.size();
-								runOnUiThread(new Runnable() {
-									@Override
-									public void run() {
-										if (progressBar != null) {
-											progressBar.setIndeterminate(false);
-											progressBar.setMax(total);
-											progressBar.setProgress(0);
-										}
-									}
-								});
-
-								for (int i = 0; i < total; i++) {
-									final int current = i + 1;
-									JSONObject fileObj = filesToDownload.get(i);
-									String relPath = fileObj.getString("path");
-									String fileUrl = fileObj.getString("url");
-									File localFile = new File(working_directory, relPath);
-									runOnUiThread(new Runnable() {
-										@Override
-										public void run() {
-											if (statusText != null) {
-												statusText.setText("Actualizando Ani Dimension (" + current + "/" + total + "):\n" + new File(relPath).getName());
-											}
-											if (progressBar != null) {
-												progressBar.setProgress(current);
-											}
-										}
-									});
-									downloadFile(apiUrl + fileUrl, localFile);
-								}
-
-								runOnUiThread(new Runnable() {
-									@Override
-									public void run() {
-										if (statusText != null) {
-											statusText.setText("¡Juego actualizado! Iniciando Ani Dimension...");
-										}
-									}
-								});
-							} else {
-								runOnUiThread(new Runnable() {
-									@Override
-									public void run() {
-										if (statusText != null) {
-											statusText.setText("Juego actualizado. Iniciando Ani Dimension...");
-										}
-									}
-								});
+						String remoteMd5 = fileObj.getString("md5");
+						File localFile = new File(working_directory, relPath);
+						boolean needsDownload = !localFile.exists();
+						if (!needsDownload) {
+							String localMd5 = calculateMD5(localFile);
+							if (!remoteMd5.equalsIgnoreCase(localMd5)) {
+								needsDownload = true;
 							}
 						}
+						if (needsDownload) {
+							filesToDownload.add(fileObj);
+						}
+					}
+
+					if (!filesToDownload.isEmpty()) {
+						final int total = filesToDownload.size();
+						final String finalApiUrl = apiUrl;
+						runOnUiThread(new Runnable() {
+							@Override
+							public void run() {
+								if (progressBar != null) {
+									progressBar.setIndeterminate(false);
+									progressBar.setMax(total);
+									progressBar.setProgress(0);
+								}
+								if (statusText != null) {
+									statusText.setText("Descargando contenido del juego (0/" + total + ")...\nPor favor espera.");
+								}
+							}
+						});
+
+						final java.util.concurrent.atomic.AtomicInteger done = new java.util.concurrent.atomic.AtomicInteger(0);
+						final java.util.concurrent.atomic.AtomicInteger failed = new java.util.concurrent.atomic.AtomicInteger(0);
+						java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newFixedThreadPool(6);
+
+						for (final JSONObject fileObj : filesToDownload) {
+							pool.submit(new Runnable() {
+								@Override
+								public void run() {
+									try {
+										String relPath = fileObj.getString("path");
+										String fileUrl = fileObj.getString("url");
+										String fullUrl = (fileUrl.startsWith("http://") || fileUrl.startsWith("https://"))
+											? fileUrl : (finalApiUrl + fileUrl);
+										File localFile = new File(working_directory, relPath);
+										boolean ok = false;
+										for (int attempt = 1; attempt <= 3 && !ok; attempt++) {
+											if (downloadFileStrict(fullUrl, localFile)) {
+												ok = true;
+											} else {
+												try { Thread.sleep(350L * attempt); } catch (InterruptedException ignored) {}
+											}
+										}
+										if (!ok) {
+											failed.incrementAndGet();
+											return;
+										}
+										final int cur = done.incrementAndGet();
+										final String fName = new File(relPath).getName();
+										runOnUiThread(new Runnable() {
+											@Override
+											public void run() {
+												if (statusText != null) {
+													statusText.setText("Descargando contenido del juego (" + cur + "/" + total + "):\n" + fName);
+												}
+												if (progressBar != null) {
+													progressBar.setProgress(cur);
+												}
+											}
+										});
+									} catch (Exception ex) {
+										failed.incrementAndGet();
+									}
+								}
+							});
+						}
+						pool.shutdown();
+						pool.awaitTermination(30, java.util.concurrent.TimeUnit.MINUTES);
+
+						if (failed.get() > 0) {
+							errorMessage = "No se pudieron descargar " + failed.get() + " archivo(s) del juego. Debes completar el 100% para ingresar.";
+						} else {
+							runOnUiThread(new Runnable() {
+								@Override
+								public void run() {
+									if (statusText != null) {
+										statusText.setText("¡Juego actualizado al 100%! Iniciando Ani Dimension...");
+									}
+								}
+							});
+						}
+					} else {
+						runOnUiThread(new Runnable() {
+							@Override
+							public void run() {
+								if (statusText != null) {
+									statusText.setText("Juego actualizado. Iniciando Ani Dimension...");
+								}
+							}
+						});
 					}
 				} catch (Exception e) {
-					Log.w("AniDimensionUpdate", "Android Auto-update check skipped/offline: " + e.getMessage());
+					Log.e("AniDimensionUpdate", "Update error: " + e.getMessage());
+					errorMessage = "Se requiere conexión a internet para descargar el contenido del juego.\n(" + e.getMessage() + ")";
+				}
+
+				if (errorMessage != null) {
+					final String finalErr = errorMessage;
 					runOnUiThread(new Runnable() {
 						@Override
 						public void run() {
-							if (statusText != null) {
-								statusText.setText("Iniciando Ani Dimension...");
-							}
+							if (statusText != null) statusText.setText("Actualización incompleta.");
+							new AlertDialog.Builder(MainActivity.this)
+								.setTitle("Actualización Requerida")
+								.setMessage(finalErr)
+								.setCancelable(false)
+								.setPositiveButton("Reintentar", (d, w) -> checkRemoteUpdates(progressBar, statusText, onComplete))
+								.setNegativeButton("Salir", (d, w) -> finishAffinity())
+								.show();
 						}
 					});
+					return;
 				}
 				runOnUiThread(onComplete);
 			}
 		}).start();
+	}
+
+	private static boolean downloadFileStrict(String fileUrl, File destFile) {
+		try {
+			File parent = destFile.getParentFile();
+			if (parent != null && !parent.exists()) parent.mkdirs();
+			URL url = new URL(fileUrl);
+			HttpURLConnection conn = (HttpURLConnection) url.openConnection();
+			conn.setConnectTimeout(10000);
+			conn.setReadTimeout(20000);
+			conn.setRequestMethod("GET");
+			if (conn.getResponseCode() != 200) return false;
+			File tmp = new File(destFile.getAbsolutePath() + ".tmp");
+			java.io.InputStream is = conn.getInputStream();
+			java.io.FileOutputStream fos = new java.io.FileOutputStream(tmp);
+			byte[] buf = new byte[16384];
+			int n;
+			while ((n = is.read(buf)) != -1) fos.write(buf, 0, n);
+			fos.flush();
+			fos.close();
+			is.close();
+			if (destFile.exists()) destFile.delete();
+			return tmp.renameTo(destFile);
+		} catch (Exception e) {
+			Log.e("AniDimensionUpdate", "Failed " + fileUrl + ": " + e.getMessage());
+			return false;
+		}
 	}
 
 	private static String calculateMD5(File file) {
