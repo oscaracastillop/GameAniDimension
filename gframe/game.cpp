@@ -543,13 +543,13 @@ void Game::Initialize() {
 	stLobbyPlayerName->setBackgroundColor(irr::video::SColor(225, 10, 16, 32));
 	stLobbyPlayerName->setTextAlignment(irr::gui::EGUIA_CENTER, irr::gui::EGUIA_CENTER);
 	stLobbyPlayerName->setOverrideColor(irr::video::SColor(255, 255, 255, 255));
-	if(loginTitleFont) stLobbyPlayerName->setOverrideFont(loginTitleFont);
+	if(guiFont) stLobbyPlayerName->setOverrideFont(guiFont);
 
 	stLobbyPlayerLevel = env->addStaticText(L"Nivel 1", irr::core::recti(0, 0, 220, 32), false, false, wLobbyAvatarPanel, -1, true);
 	stLobbyPlayerLevel->setBackgroundColor(irr::video::SColor(225, 10, 16, 32));
 	stLobbyPlayerLevel->setTextAlignment(irr::gui::EGUIA_CENTER, irr::gui::EGUIA_CENTER);
 	stLobbyPlayerLevel->setOverrideColor(irr::video::SColor(255, 125, 211, 252));
-	if(loginUiFont) stLobbyPlayerLevel->setOverrideFont(loginUiFont);
+	if(guiFont) stLobbyPlayerLevel->setOverrideFont(guiFont);
 
 	stLobbyExpTrack = env->addStaticText(L"", irr::core::recti(0, 0, 220, 10), false, false, wLobbyPlayerCard, -1, true);
 	stLobbyExpTrack->setBackgroundColor(irr::video::SColor(200, 15, 23, 42));
@@ -3468,10 +3468,10 @@ void Game::ResizeMainMenuScreen() {
 		imgLobbyAvatar->setRelativePosition(irr::core::recti(avX, avY, avX + avW, avY + avH));
 	}
 	if(stLobbyPlayerName) {
-		stLobbyPlayerName->setRelativePosition(irr::core::recti(Scale(10), avBoxH - Scale(40), avBoxW / 2 + Scale(16), avBoxH - Scale(8)));
+		stLobbyPlayerName->setRelativePosition(irr::core::recti(Scale(10), avBoxH - Scale(38), avBoxW - Scale(112), avBoxH - Scale(8)));
 	}
 	if(stLobbyPlayerLevel) {
-		stLobbyPlayerLevel->setRelativePosition(irr::core::recti(avBoxW / 2 + Scale(24), avBoxH - Scale(40), avBoxW - Scale(10), avBoxH - Scale(8)));
+		stLobbyPlayerLevel->setRelativePosition(irr::core::recti(avBoxW - Scale(104), avBoxH - Scale(38), avBoxW - Scale(10), avBoxH - Scale(8)));
 	}
 	// Right Container: Dynamic Promotional Banner
 	const int bannerX = padX + avBoxW + Scale(16);
