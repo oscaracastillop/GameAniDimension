@@ -4656,12 +4656,18 @@ void Game::NotifyDuelResultToServer(bool isAdventure, int npcId, const std::stri
 			pendingDuelReward.cardName = cardName;
 			pendingDuelReward.cardRareza = cardRareza;
 			pendingDuelReward.extraCardsLines.clear();
+			pendingDuelReward.extraCardCodes.clear();
+			pendingDuelReward.extraCardNames.clear();
+			pendingDuelReward.extraCardRarezas.clear();
 			if(resp.contains("extraCards") && resp["extraCards"].is_array()) {
 				for(const auto& ec : resp["extraCards"]) {
 					std::string enom = SafeJsonStr(ec, "nombre", "");
 					std::string erar = SafeJsonStr(ec, "rareza", "Comun");
 					if(!enom.empty()) {
 						pendingDuelReward.extraCardsLines.push_back("[" + erar + "] " + enom);
+						pendingDuelReward.extraCardCodes.push_back((uint32_t)SafeJsonInt(ec, "passcode", 0));
+						pendingDuelReward.extraCardNames.push_back(enom);
+						pendingDuelReward.extraCardRarezas.push_back(erar);
 					}
 				}
 			}
@@ -6778,6 +6784,12 @@ void Game::PopulateEconomyScreens() {
 	stDuelRewardCardInfo->setBackgroundColor(irr::video::SColor(220, 12, 16, 26));
 	stDuelRewardCardInfo->setOverrideColor(irr::video::SColor(255, 248, 250, 252));
 	stDuelRewardCardInfo->setTextAlignment(irr::gui::EGUIA_CENTER, irr::gui::EGUIA_CENTER);
+	btnDuelRewardCardPrev = env->addButton(irr::core::recti(0, 0, 28, 42), wDuelReward, BUTTON_DUEL_REWARD_CARD_PREV, L"<");
+	btnDuelRewardCardNext = env->addButton(irr::core::recti(0, 0, 28, 42), wDuelReward, BUTTON_DUEL_REWARD_CARD_NEXT, L">");
+	for(auto* cb : { btnDuelRewardCardPrev, btnDuelRewardCardNext }) {
+		cb->setVisible(false);
+		cb->setDrawBorder(true);
+	}
 	stDuelRewardCardInfo->setWordWrap(true);
 
 	btnDuelRewardSaveReplay = env->addButton(irr::core::recti(0, 0, 10, 10), wDuelReward, BUTTON_DUEL_REWARD_SAVE_REPLAY, L"GUARDAR REPETICION");
@@ -8144,6 +8156,12 @@ void Game::ResizeDuelRewardScreen() {
 	irr::s32 cardW = (irr::s32)(cardH * 0.686f);
 	irr::s32 cardX = rcolX + ((rw - Scale(14) - rcolX) - cardW) / 2;
 	if(imgDuelRewardCard) imgDuelRewardCard->setRelativePosition(irr::core::recti(cardX, cardAreaTop, cardX + cardW, cardAreaTop + cardH));
+	{
+		const irr::s32 navW = Scale(26), navH = Scale(40);
+		const irr::s32 navY = cardAreaTop + (cardH - navH) / 2;
+		if(btnDuelRewardCardPrev) btnDuelRewardCardPrev->setRelativePosition(irr::core::recti(rcolX + Scale(2), navY, rcolX + Scale(2) + navW, navY + navH));
+		if(btnDuelRewardCardNext) btnDuelRewardCardNext->setRelativePosition(irr::core::recti(rw - Scale(16) - navW, navY, rw - Scale(16), navY + navH));
+	}
 	if(stDuelRewardCardInfo) stDuelRewardCardInfo->setRelativePosition(irr::core::recti(rcolX, cardAreaBot + Scale(6), rw - Scale(14), rh - Scale(64)));
 
 	irr::s32 btnY = rh - Scale(52);
@@ -8154,6 +8172,30 @@ void Game::ResizeDuelRewardScreen() {
 	if(btnDuelRewardAccept) btnDuelRewardAccept->setRelativePosition(irr::core::recti(btnStart + btnW + btnGap, btnY, btnStart + btnW * 2 + btnGap, btnY + Scale(38)));
 }
 
+void Game::SetDuelRewardCardIndex(int idx) {
+	if(activeDuelRewardCardCodes.empty()) {
+		if(btnDuelRewardCardPrev) btnDuelRewardCardPrev->setVisible(false);
+		if(btnDuelRewardCardNext) btnDuelRewardCardNext->setVisible(false);
+		return;
+	}
+	int n = (int)activeDuelRewardCardCodes.size();
+	duelRewardCardIndex = ((idx % n) + n) % n;
+	uint32_t code = activeDuelRewardCardCodes[duelRewardCardIndex];
+	activeDuelRewardCardCode = code;
+	if(imgDuelRewardCard) {
+		auto cTex = code > 0 ? imageManager.GetTextureCard(code, ART, false, true) : imageManager.tCover[0];
+		imgDuelRewardCard->setImage(cTex ? cTex : imageManager.tCover[0]);
+		if(cTex && cTex != imageManager.tCover[0] && cTex != imageManager.tUnknown) activeDuelRewardCardCode = 0;
+	}
+	if(stDuelRewardCardInfo) {
+		std::wstring prefix = (n > 1) ? epro::format(L"({}/{}) ", duelRewardCardIndex + 1, n) : L"";
+		std::wstring cTxt = epro::format(L"{}[{}]\n{}", prefix, BufferIO::DecodeUTF8(activeDuelRewardCardRarezas[duelRewardCardIndex]), BufferIO::DecodeUTF8(activeDuelRewardCardNames[duelRewardCardIndex]));
+		stDuelRewardCardInfo->setText(cTxt.c_str());
+	}
+	bool showNav = n > 1;
+	if(btnDuelRewardCardPrev) { btnDuelRewardCardPrev->setVisible(showNav); if(wDuelReward) wDuelReward->bringToFront(btnDuelRewardCardPrev); }
+	if(btnDuelRewardCardNext) { btnDuelRewardCardNext->setVisible(showNav); if(wDuelReward) wDuelReward->bringToFront(btnDuelRewardCardNext); }
+}
 void Game::ShowDuelRewardWindow() {
 	if(!wDuelReward || !pendingDuelReward.valid) return;
 	const auto& d = pendingDuelReward;
@@ -8239,6 +8281,25 @@ void Game::ShowDuelRewardWindow() {
 		}
 	}
 
+		activeDuelRewardCardCodes.clear();
+	activeDuelRewardCardNames.clear();
+	activeDuelRewardCardRarezas.clear();
+	if(d.cardCode > 0 && !d.cardName.empty()) {
+		activeDuelRewardCardCodes.push_back(d.cardCode);
+		activeDuelRewardCardNames.push_back(d.cardName);
+		activeDuelRewardCardRarezas.push_back(d.cardRareza);
+	}
+	for(size_t ei = 0; ei < d.extraCardCodes.size() && ei < d.extraCardNames.size(); ++ei) {
+		activeDuelRewardCardCodes.push_back(d.extraCardCodes[ei]);
+		activeDuelRewardCardNames.push_back(d.extraCardNames[ei]);
+		activeDuelRewardCardRarezas.push_back(ei < d.extraCardRarezas.size() ? d.extraCardRarezas[ei] : "Comun");
+	}
+	if(!activeDuelRewardCardCodes.empty()) {
+		SetDuelRewardCardIndex(0);
+	} else {
+		if(btnDuelRewardCardPrev) btnDuelRewardCardPrev->setVisible(false);
+		if(btnDuelRewardCardNext) btnDuelRewardCardNext->setVisible(false);
+	}
 	if(imgDuelRewardEvent) imgDuelRewardEvent->setVisible(false);
 	if(stDuelRewardEventBox) stDuelRewardEventBox->setText(L" \u25C6 RECOMPENSAS DE EVENTOS \u25C6");
 	std::wstring evTxt;
@@ -8269,6 +8330,10 @@ void Game::ShowDuelRewardWindow() {
 	}
 	if(!d.statusMsg.empty() && d.statusMsg != "OK") {
 		evTxt += L"\n\u2022 " + BufferIO::DecodeUTF8(d.statusMsg);
+	}
+		for(size_t ei = 0; ei < d.extraCardsLines.size(); ++ei) {
+		if(!evTxt.empty()) evTxt += L"\n";
+		evTxt += epro::format(L"\u2605 [Pase Cazador] Carta Extra {}: {}", ei + 1, BufferIO::DecodeUTF8(d.extraCardsLines[ei]));
 	}
 	if(stDuelRewardEventText) stDuelRewardEventText->setText(evTxt.c_str());
 	ResizeDuelRewardScreen();
@@ -9140,8 +9205,8 @@ void Game::OpenProfileInfo() {
 		}
 		if(stProfVipBody) {
 			stProfVipBody->setText(epro::format(
-				L"EXP: +{:.2f}%  |  SS: +{:.2f}%  |  Luck: +{:.2f}%\nRestante: {}",
-				u.value("VipExp", 0.0), u.value("VipSS", 0.0), u.value("VipLuck", 0.0), remStr
+				L"EXP: +{:.2f}%  |  SS: +{:.2f}%  |  Luck: +{:.2f}%\nRestante: {}\nPase Cazador: {}",
+				u.value("VipExp", 0.0), u.value("VipSS", 0.0), u.value("VipLuck", 0.0), remStr, (u.value("cazadorActivo", false) ? epro::format(L"Activo ({} - {})", BufferIO::DecodeUTF8(SafeJsonStr(u, "cazadorInicio", "")), BufferIO::DecodeUTF8(SafeJsonStr(u, "cazadorFin", ""))) : std::wstring(L"Inactivo"))
 			).c_str());
 		}
 

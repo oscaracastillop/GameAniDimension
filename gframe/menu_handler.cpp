@@ -308,6 +308,14 @@ bool MenuHandler::OnEvent(const irr::SEvent& event) {
 				if(mainGame->wLobbyLogsModal) mainGame->wLobbyLogsModal->setVisible(false);
 				break;
 			}
+			case BUTTON_DUEL_REWARD_CARD_PREV: {
+				mainGame->SetDuelRewardCardIndex(mainGame->duelRewardCardIndex - 1);
+					break;
+			}
+			case BUTTON_DUEL_REWARD_CARD_NEXT: {
+				mainGame->SetDuelRewardCardIndex(mainGame->duelRewardCardIndex + 1);
+				break;
+			}
 			case BUTTON_STORE_OPEN:
 			case BUTTON_NAV_TIENDA: {
 				mainGame->HideAllEcosystemScreens();

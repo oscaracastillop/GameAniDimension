@@ -655,6 +655,9 @@ struct adventure_mode_panel_elements {
 		std::string cardName;
 		std::string cardRareza;
 		std::vector<std::string> extraCardsLines;
+		std::vector<uint32_t> extraCardCodes;
+		std::vector<std::string> extraCardNames;
+		std::vector<std::string> extraCardRarezas;
 		bool orbDropped{ false };
 		std::string orbAtributo;
 		int orbCantidad{ 0 };
@@ -686,6 +689,8 @@ struct adventure_mode_panel_elements {
 	irr::gui::IGUIStaticText* stDuelRewardLuck{ nullptr };
 	irr::gui::IGUIImage* imgDuelRewardCard{ nullptr };
 	irr::gui::IGUIStaticText* stDuelRewardCardInfo{ nullptr };
+	irr::gui::IGUIButton* btnDuelRewardCardPrev{ nullptr };
+	irr::gui::IGUIButton* btnDuelRewardCardNext{ nullptr };
 	irr::gui::IGUIButton* btnDuelRewardSaveReplay{ nullptr };
 	irr::gui::IGUIButton* btnDuelRewardAccept{ nullptr };
 	irr::gui::IGUIStaticText* stAdventureNPCName{ nullptr };
@@ -1114,6 +1119,11 @@ public:
 	void ResizeLoginScreen();
 	void SetLobbyBannerIndex(int idx);
 	void OpenLobbyLogsModal();
+	void SetDuelRewardCardIndex(int idx);
+	int duelRewardCardIndex{ 0 };
+	std::vector<uint32_t> activeDuelRewardCardCodes;
+	std::vector<std::string> activeDuelRewardCardNames;
+	std::vector<std::string> activeDuelRewardCardRarezas;
 	void ResizeMainMenuScreen();
 	void ResizeTopNavBar();
 	void ShowTopNavBar(bool show);
