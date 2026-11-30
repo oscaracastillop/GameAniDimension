@@ -2139,8 +2139,8 @@ static nlohmann::json FetchAdventureApi(const std::string& endpoint, const std::
 		std::string apiUrl = host + endpoint;
 		curl_easy_setopt(curl_handle, CURLOPT_URL, apiUrl.c_str());
 		curl_easy_setopt(curl_handle, CURLOPT_FAILONERROR, 1L);
-		curl_easy_setopt(curl_handle, CURLOPT_CONNECTTIMEOUT, 2L);
-		curl_easy_setopt(curl_handle, CURLOPT_TIMEOUT, 4L);
+		curl_easy_setopt(curl_handle, CURLOPT_CONNECTTIMEOUT, 4L);
+		curl_easy_setopt(curl_handle, CURLOPT_TIMEOUT, 15L);
 		curl_easy_setopt(curl_handle, CURLOPT_SSL_VERIFYPEER, 0L);
 		curl_easy_setopt(curl_handle, CURLOPT_SSL_VERIFYHOST, 0L);
 		curl_easy_setopt(curl_handle, CURLOPT_WRITEFUNCTION, NpcHttpCallback);
@@ -4251,7 +4251,7 @@ void Game::SubmitLogin() {
 		nlohmann::json bodyJson = {
 			{ "login", loginStr },
 			{ "password", passStr },
-			{ "plataforma", plataforma }
+			{ "plataforma", plataforma }, { "clientVersion", "1.0.0" }
 		};
 		std::string payload = bodyJson.dump();
 		std::vector<std::string> endpoints;
@@ -4462,8 +4462,8 @@ static nlohmann::json CallSessionApi(const std::string& endpoint, const std::str
 		std::string url = host + endpoint;
 		curl_easy_setopt(curl_handle, CURLOPT_URL, url.c_str());
 		curl_easy_setopt(curl_handle, CURLOPT_HTTPHEADER, headers);
-		curl_easy_setopt(curl_handle, CURLOPT_CONNECTTIMEOUT, 2L);
-		curl_easy_setopt(curl_handle, CURLOPT_TIMEOUT, 4L);
+		curl_easy_setopt(curl_handle, CURLOPT_CONNECTTIMEOUT, 4L);
+		curl_easy_setopt(curl_handle, CURLOPT_TIMEOUT, 15L);
 		curl_easy_setopt(curl_handle, CURLOPT_SSL_VERIFYPEER, 0L);
 		curl_easy_setopt(curl_handle, CURLOPT_SSL_VERIFYHOST, 0L);
 		curl_easy_setopt(curl_handle, CURLOPT_WRITEFUNCTION, NpcHttpCallback);
@@ -10898,7 +10898,7 @@ bool Game::MainLoop() {
 		irr::gui::IGUIElement* activeModals[] = {
 			wCardSelect, wCardDisplay, wQuery, wOptions, wPosSelect, wFTSelect,
 			wMyAvaHelpModal, wAvatarPreviewOverlay, wPackRevealOverlay, wPackPoolOverlay,
-			wConfirmPurchase, gSettings.window, wMessage, wACMessage, wFileSave, wLobbyLogsModal
+			wConfirmPurchase, gSettings.window, wMessage, wACMessage, wFileSave, wLobbyLogsModal, wCmdMenu
 		};
 
 		auto drawNeon = [&](irr::gui::IGUIElement* el, irr::video::SColor col) {
@@ -11399,7 +11399,7 @@ bool Game::MainLoop() {
 			bool duelModalActive = (wCardSelect && wCardSelect->isVisible())
 				|| (wCardDisplay && wCardDisplay->isVisible())
 				|| (wQuery && wQuery->isVisible())
-				|| (wOptions && wOptions->isVisible());
+				|| (wOptions && wOptions->isVisible()) || (wCmdMenu && wCmdMenu->isVisible()) || (wPosSelect && wPosSelect->isVisible()) || (wFTSelect && wFTSelect->isVisible()) || (wANAttribute && wANAttribute->isVisible()) || (wANCard && wANCard->isVisible()) || (wANNumber && wANNumber->isVisible()) || (wANRace && wANRace->isVisible());
 
 			if(!duelModalActive) {
 				irr::gui::IGUIButton* phaseBtns[] = { btnDP, btnSP, btnM1, btnBP, btnM2, btnEP };
