@@ -216,7 +216,9 @@ restart:
 	mainGame->wInfos->setVisible(true);
 	mainGame->btnLeaveGame->setVisible(true);
 	mainGame->btnLeaveGame->setText(gDataManager->GetSysString(1210).data());
+	mainGame->btnRestartSingle->setRelativePosition(mainGame->Resize(205, 164, 295, 196));
 	mainGame->btnRestartSingle->setVisible(true);
+	if(hand_test) mainGame->btnLeaveGame->setText(L"Salir");
 	mainGame->wPhase->setVisible(true);
 	mainGame->dField.Clear();
 	mainGame->dInfo.isFirst = true;
