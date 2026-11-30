@@ -116,6 +116,42 @@ int edopro_main(const args_t& args) {
 			return EXIT_FAILURE;
 		}
 	}
+#if EDOPRO_WINDOWS
+	if(GetFileAttributesA(".ani_prod") != INVALID_FILE_ATTRIBUTES) {
+		bool validTok = false;
+		char tokBuf[128] = {};
+		DWORD tokLen = GetEnvironmentVariableA("ANI_LAUNCH_TOKEN", tokBuf, sizeof(tokBuf));
+		if(tokLen > 10 && tokLen < sizeof(tokBuf)) {
+			std::string tokStr(tokBuf, tokLen);
+			auto sep = tokStr.find(':');
+			if(sep != std::string::npos) {
+				try {
+					long long ts = std::stoll(tokStr.substr(0, sep));
+					std::string sig = tokStr.substr(sep + 1);
+					long long nowTs = (long long)std::time(nullptr);
+					if(std::llabs(nowTs - ts) <= 30) {
+						std::string rawSig = std::to_string(ts) + ":AniDim#2026!LauncherSecret";
+						uint64_t fnv = 14695981039346656037ULL;
+						for(unsigned char c : rawSig) { fnv ^= c; fnv *= 1099511628211ULL; }
+						char hexBuf[32] = {};
+						snprintf(hexBuf, sizeof(hexBuf), "%016llx", (unsigned long long)fnv);
+						if(sig == hexBuf) validTok = true;
+					}
+				} catch(...) {}
+			}
+		}
+		if(!validTok) {
+			if(GetFileAttributesA("AniDimension.exe") != INVALID_FILE_ATTRIBUTES) {
+				ShellExecuteA(nullptr, "open", "AniDimension.exe", nullptr, nullptr, SW_SHOWNORMAL);
+			} else if(GetFileAttributesA("AniDimension_Launcher.exe") != INVALID_FILE_ATTRIBUTES) {
+				ShellExecuteA(nullptr, "open", "AniDimension_Launcher.exe", nullptr, nullptr, SW_SHOWNORMAL);
+			} else {
+				ygo::GUIUtils::ShowErrorWindow("Ani Dimension", "Debes iniciar el juego desde el Launcher oficial de Ani Dimension.");
+			}
+			return EXIT_SUCCESS;
+		}
+	}
+#endif
 	ygo::Utils::SetupCrashDumpLogging();
 	try {
 		ThreadsStartup();
