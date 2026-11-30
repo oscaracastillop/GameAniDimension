@@ -1743,7 +1743,15 @@ void Game::PopulateGameHostWindows() {
 		defaultStrings.emplace_back(env->addStaticText(gDataManager->GetSysString(1225).data(), Scale(18, 42, 150, 62), false, false, tDuelSettings), 1225);
 		cbRule = AddComboBox(env, Scale(155, 38, 480, 63), tDuelSettings);
 		ReloadCBRule();
-		cbRule->setSelected(gGameConfig->lastallowedcards);
+				{
+			irr::s32 todoIdx = 2;
+			for(irr::u32 i = 0; i < cbRule->getItemCount(); ++i) {
+				std::wstring nm(cbRule->getItem(i));
+				if(nm.find(L"Todo se Vale") != std::wstring::npos || nm.find(L"Anything Goes") != std::wstring::npos) { todoIdx = (irr::s32)i; break; }
+			}
+			if(todoIdx < (irr::s32)cbRule->getItemCount()) cbRule->setSelected(todoIdx);
+			cbRule->setEnabled(false);
+		}
 
 		defaultStrings.emplace_back(env->addStaticText(gDataManager->GetSysString(1227).data(), Scale(18, 72, 150, 92), false, false, tDuelSettings), 1227);
 #define WStr(i) epro::to_wstring<int>(i).data()
@@ -1769,6 +1777,7 @@ void Game::PopulateGameHostWindows() {
 		ebTimeLimit->setTextAlignment(irr::gui::EGUIA_CENTER, irr::gui::EGUIA_CENTER);
 		defaultStrings.emplace_back(env->addStaticText(gDataManager->GetSysString(1236).data(), Scale(240, 102, 295, 122), false, false, tDuelSettings), 1236);
 		cbDuelRule = AddComboBox(env, Scale(300, 98, 480, 123), tDuelSettings, COMBOBOX_DUEL_RULE);
+		cbDuelRule->setEnabled(false);
 
 		env->addStaticText(L"Tipo de Duelo:", Scale(18, 132, 150, 152), false, false, tDuelSettings);
 		cbHostDuelType = AddComboBox(env, Scale(155, 128, 310, 153), tDuelSettings);
@@ -12135,6 +12144,16 @@ void Game::RefreshLFLists() {
 			cbDBLFList->setSelected(deckIndex);
 		}
 	}
+		for(irr::u32 i = 0; i < cbHostLFList->getItemCount(); ++i) {
+		std::wstring nm(cbHostLFList->getItem(i));
+		if(nm.find(L"2026.10") != std::wstring::npos && nm.find(L"TCG") != std::wstring::npos) {
+			cbHostLFList->setSelected((irr::s32)i);
+			cbDBLFList->setSelected((irr::s32)i);
+			break;
+		}
+	}
+	cbHostLFList->setEnabled(false);
+	cbDBLFList->setEnabled(false);
 	deckBuilder.filterList = &gdeckManager->_lfList[cbDBLFList->getSelected()];
 	cbFilterBanlist->setSelected(prevFilter);
 }
@@ -12903,6 +12922,11 @@ uint8_t Game::LocalPlayer(uint8_t player) {
 }
 void Game::UpdateDuelParam() {
 	ReloadCBDuelRule();
+	for(irr::u32 i = 0; i < cbDuelRule->getItemCount(); ++i) {
+		std::wstring nm(cbDuelRule->getItem(i));
+		if(nm.find(L"2020") != std::wstring::npos) { cbDuelRule->setSelected((irr::s32)i); break; }
+	}
+	cbDuelRule->setEnabled(false);
 	uint64_t flag = 0;
 	for(auto i = 0u; i < sizeofarr(chkCustomRules); ++i) {
 		if(chkCustomRules[i]->isChecked()) {
@@ -13409,6 +13433,11 @@ void Game::ReloadElementsStrings() {
 		UpdateDuelParam();
 	} else {
 		ReloadCBDuelRule();
+	for(irr::u32 i = 0; i < cbDuelRule->getItemCount(); ++i) {
+		std::wstring nm(cbDuelRule->getItem(i));
+		if(nm.find(L"2020") != std::wstring::npos) { cbDuelRule->setSelected((irr::s32)i); break; }
+	}
+	cbDuelRule->setEnabled(false);
 		cbDuelRule->setSelected(prev);
 	}
 

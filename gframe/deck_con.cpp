@@ -69,7 +69,7 @@ void DeckBuilder::Initialize(bool refresh) {
 	mainGame->btnSideSort->setVisible(false);
 	mainGame->btnSideReload->setVisible(false);
 	mainGame->btnHandTest->setVisible(true);
-	mainGame->btnHandTestSettings->setVisible(true);
+	mainGame->btnHandTestSettings->setVisible(false);
 	mainGame->btnYdkeManage->setVisible(false);
 	mainGame->btnYdkeManage->setEnabled(false);
 	filterList = &gdeckManager->_lfList[mainGame->cbDBLFList->getSelected()];
