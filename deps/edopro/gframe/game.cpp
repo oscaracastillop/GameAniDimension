@@ -6033,7 +6033,12 @@ void Game::PopulateEconomyScreens() {
 
 	// 4f. Desafío de 15 Días (Attendance Event Screen)
 	makeCanvas(wAttendanceEvent);
-	makeHeader(wAttendanceEvent, stAttendanceTitle, L"DESAF\u00EDO DE 15 D\u00CDAS", irr::video::SColor(255, 250, 204, 21), stAttendanceDesc, L"Completa los duelos diarios contra NPCs y PvP del 1 al 28 de cada mes.");
+	stAttendanceTitle = env->addStaticText(L"DESAF\u00EDO DE 15 D\u00CDAS", irr::core::recti(0, 0, 10, 10), false, false, wAttendanceEvent);
+	stAttendanceTitle->setOverrideColor(irr::video::SColor(255, 250, 204, 21));
+	if(loginTitleFont) stAttendanceTitle->setOverrideFont(loginTitleFont);
+	stAttendanceDesc = env->addStaticText(L"Completa los duelos diarios contra NPCs y PvP del 1 al 28 de cada mes.", irr::core::recti(0, 0, 10, 10), false, true, wAttendanceEvent);
+	stAttendanceDesc->setOverrideColor(irr::video::SColor(255, 148, 163, 184));
+	if(loginDescFont) stAttendanceDesc->setOverrideFont(loginDescFont);
 	stAttendanceStatus = env->addStaticText(L"Cargando...", irr::core::recti(0, 0, 10, 10), false, false, wAttendanceEvent);
 	stAttendanceStatus->setOverrideColor(irr::video::SColor(255, 52, 211, 153));
 	if(loginCardDescFont) stAttendanceStatus->setOverrideFont(loginCardDescFont);
@@ -6060,36 +6065,6 @@ void Game::PopulateEconomyScreens() {
 		btnAttendanceDayClaim[i] = env->addButton(irr::core::recti(0, 0, 10, 10), wAttendanceDayCard[i], BUTTON_ATTENDANCE_CLAIM_0 + i, L"Bloqueado");
 		styleDarkBtn(btnAttendanceDayClaim[i]);
 		if(loginCardDescFont) btnAttendanceDayClaim[i]->setOverrideFont(loginCardDescFont);
-	}
-
-	if(wAttendanceEvent) {
-		wAttendanceEvent->setRelativePosition(irr::core::recti(0, 0, W, H));
-		placeHeader(stAttendanceTitle, stAttendanceDesc);
-		if(stAttendanceStatus) stAttendanceStatus->setRelativePosition(irr::core::recti(pad, topY + Scale(64), W - pad - Scale(180), topY + Scale(88)));
-		if(btnAttendanceBack) btnAttendanceBack->setRelativePosition(irr::core::recti(W - pad - Scale(165), topY + Scale(2), W - pad, topY + Scale(36)));
-		const irr::s32 gridTop = topY + Scale(92);
-		const irr::s32 gridBot = botY - Scale(10);
-		const irr::s32 gapX = Scale(10);
-		const irr::s32 gapY = Scale(10);
-		const irr::s32 cardW = (W - 2 * pad - 4 * gapX) / 5;
-		const irr::s32 cardH = (gridBot - gridTop - 2 * gapY) / 3;
-		for(int i = 0; i < 15; ++i) {
-			int col = i % 5;
-			int row = i / 5;
-			irr::s32 cx = pad + col * (cardW + gapX);
-			irr::s32 cy = gridTop + row * (cardH + gapY);
-			if(wAttendanceDayCard[i]) {
-				wAttendanceDayCard[i]->setRelativePosition(irr::core::recti(cx, cy, cx + cardW, cy + cardH));
-				if(stAttendanceDayNum[i]) stAttendanceDayNum[i]->setRelativePosition(irr::core::recti(Scale(8), Scale(6), cardW - Scale(8), Scale(24)));
-				irr::s32 iconSz = std::min<irr::s32>(Scale(44), std::max<irr::s32>(Scale(28), cardH / 4));
-				if(imgAttendanceDayIcon[i]) imgAttendanceDayIcon[i]->setRelativePosition(irr::core::recti((cardW - iconSz) / 2, Scale(26), (cardW + iconSz) / 2, Scale(26) + iconSz));
-				irr::s32 btnH = Scale(28);
-				irr::s32 by = cardH - btnH - Scale(8);
-				if(btnAttendanceDayClaim[i]) btnAttendanceDayClaim[i]->setRelativePosition(irr::core::recti(Scale(8), by, cardW - Scale(8), by + btnH));
-				if(stAttendanceDayReq[i]) stAttendanceDayReq[i]->setRelativePosition(irr::core::recti(Scale(6), by - Scale(20), cardW - Scale(6), by - Scale(2)));
-				if(stAttendanceDayReward[i]) stAttendanceDayReward[i]->setRelativePosition(irr::core::recti(Scale(6), Scale(28) + iconSz, cardW - Scale(6), by - Scale(22)));
-			}
-		}
 	}
 
 	// 4e. Orbes de Esencia Screen
@@ -7533,6 +7508,37 @@ void Game::ResizeEconomyScreens() {
 					stEventsHubCardTitle[i]->setRelativePosition(irr::core::recti(Scale(14), ty, cardW - Scale(14), dy - Scale(2)));
 				irr::s32 icH = ty - Scale(16);
 				fitImage(imgEventsHubIcon[i], cardW / 2, Scale(12), cardW - Scale(28), icH);
+			}
+		}
+	}
+
+	if(wAttendanceEvent) {
+		wAttendanceEvent->setRelativePosition(irr::core::recti(0, 0, W, H));
+		if(stAttendanceTitle) stAttendanceTitle->setRelativePosition(irr::core::recti(pad, topY, W - pad - Scale(180), topY + Scale(32)));
+		if(stAttendanceDesc) stAttendanceDesc->setRelativePosition(irr::core::recti(pad, topY + Scale(34), W - pad - Scale(180), topY + Scale(58)));
+		if(stAttendanceStatus) stAttendanceStatus->setRelativePosition(irr::core::recti(pad, topY + Scale(62), W - pad - Scale(180), topY + Scale(86)));
+		if(btnAttendanceBack) btnAttendanceBack->setRelativePosition(irr::core::recti(W - pad - Scale(165), topY + Scale(2), W - pad, topY + Scale(36)));
+		const irr::s32 gridTop = topY + Scale(92);
+		const irr::s32 gridBot = botY - Scale(10);
+		const irr::s32 gapX = Scale(10);
+		const irr::s32 gapY = Scale(10);
+		const irr::s32 cardW = (W - 2 * pad - 4 * gapX) / 5;
+		const irr::s32 cardH = (gridBot - gridTop - 2 * gapY) / 3;
+		for(int i = 0; i < 15; ++i) {
+			int col = i % 5;
+			int row = i / 5;
+			irr::s32 cx = pad + col * (cardW + gapX);
+			irr::s32 cy = gridTop + row * (cardH + gapY);
+			if(wAttendanceDayCard[i]) {
+				wAttendanceDayCard[i]->setRelativePosition(irr::core::recti(cx, cy, cx + cardW, cy + cardH));
+				if(stAttendanceDayNum[i]) stAttendanceDayNum[i]->setRelativePosition(irr::core::recti(Scale(8), Scale(6), cardW - Scale(8), Scale(24)));
+				irr::s32 iconSz = std::min<irr::s32>(Scale(44), std::max<irr::s32>(Scale(28), cardH / 4));
+				if(imgAttendanceDayIcon[i]) imgAttendanceDayIcon[i]->setRelativePosition(irr::core::recti((cardW - iconSz) / 2, Scale(26), (cardW + iconSz) / 2, Scale(26) + iconSz));
+				irr::s32 btnH = Scale(28);
+				irr::s32 by = cardH - btnH - Scale(8);
+				if(btnAttendanceDayClaim[i]) btnAttendanceDayClaim[i]->setRelativePosition(irr::core::recti(Scale(8), by, cardW - Scale(8), by + btnH));
+				if(stAttendanceDayReq[i]) stAttendanceDayReq[i]->setRelativePosition(irr::core::recti(Scale(6), by - Scale(20), cardW - Scale(6), by - Scale(2)));
+				if(stAttendanceDayReward[i]) stAttendanceDayReward[i]->setRelativePosition(irr::core::recti(Scale(6), Scale(28) + iconSz, cardW - Scale(6), by - Scale(22)));
 			}
 		}
 	}
