@@ -11338,7 +11338,7 @@ bool Game::MainLoop() {
 				drawNeon(btnDuelRewardAccept, irr::video::SColor(240, 56, 189, 248));
 			}
 		}
-		if(!dInfo.isInDuel && !is_building && isEcosystemVisible()) {
+		if(!dInfo.isInDuel && !is_building && isEcosystemVisible() && !(wHand && wHand->isVisible()) && !(wFTSelect && wFTSelect->isVisible())) {
 			if(wMainMenu && wMainMenu->isVisible()) {
 				drawNeon(wLobbyAvatarPanel, irr::video::SColor(210, 56, 189, 248));
 				drawNeon(stLobbyPlayerName, irr::video::SColor(220, 56, 189, 248));
