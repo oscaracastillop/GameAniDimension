@@ -5985,7 +5985,7 @@ void Game::PopulateEconomyScreens() {
 	styleDarkBtn(btnEventsHubBack);
 	if(loginCardDescFont) btnEventsHubBack->setOverrideFont(loginCardDescFont);
 	{
-		const char* evIcons[3] = { "textures/events.png", "textures/orbs/orb_luz.png", "textures/vip_badge.png" };
+		const char* evIcons[3] = { "textures/events.png", "textures/orbs/orb_luz.png", "textures/evento_reto_15.png" };
 		const wchar_t* evTitles[3] = { L"Rompecabezas", L"Orbes de Esencia", L"Desaf\u00EDo 15 D\u00EDas" };
 		const wchar_t* evDescs[3] = {
 			L"Gana duelos NPC o PvP del 1 al 28 de cada mes para desbloquear las 20 piezas, reclama el Top 10 o canjea fichas al cierre.",
@@ -9578,31 +9578,37 @@ void Game::LoadAttendanceEvent() {
 	int npcHoy = SafeJsonInt(resp, "npcHoy", 0);
 	int pvpHoy = SafeJsonInt(resp, "pvpHoy", 0);
 	bool yaReclamoHoy = resp.contains("yaReclamoHoy") && resp["yaReclamoHoy"].is_boolean() && resp["yaReclamoHoy"].get<bool>();
-	int diasReclamados = SafeJsonInt(resp, "diasReclamados", 0);
+	int diasReclamados = SafeJsonInt(resp, "maxDiaReclamado", 0);
 	if(stAttendanceStatus) {
 		stAttendanceStatus->setText(epro::format(L"Progreso de hoy: {} NPC | {} PvP  |  D\u00EDas reclamados: {}/15{}",
 			npcHoy, pvpHoy, diasReclamados, yaReclamoHoy ? L"  (Ya reclamaste hoy)" : L"").c_str());
 		stAttendanceStatus->setOverrideColor(irr::video::SColor(255, 52, 211, 153));
 	}
-	if(resp.contains("premios") && resp["premios"].is_array()) {
-		for(const auto& p : resp["premios"]) {
+	if(resp.contains("dias") && resp["dias"].is_array()) {
+		for(const auto& p : resp["dias"]) {
 			int dia = SafeJsonInt(p, "dia", 0);
 			if(dia < 1 || dia > 15) continue;
 			int idx = dia - 1;
 			std::string tipo = SafeJsonStr(p, "tipo", "");
-			std::string desc = SafeJsonStr(p, "descripcion", "");
+			std::string titulo = SafeJsonStr(p, "titulo", "");
+			uint32_t passcode = (uint32_t)SafeJsonInt(p, "passcode", 0);
 			int reqNpc = SafeJsonInt(p, "reqNpc", 0);
 			int reqPvp = SafeJsonInt(p, "reqPvp", 0);
-			bool reclamado = p.contains("reclamado") && p["reclamado"].is_boolean() && p["reclamado"].get<bool>();
-			bool disponible = p.contains("disponible") && p["disponible"].is_boolean() && p["disponible"].get<bool>();
-			if(stAttendanceDayReward[idx]) stAttendanceDayReward[idx]->setText(BufferIO::DecodeUTF8(desc).c_str());
+			std::string estado = SafeJsonStr(p, "estado", "BLOQUEADO");
+			bool reclamado = (estado == "RECLAMADO");
+			bool disponible = (estado == "DISPONIBLE");
+			if(stAttendanceDayReward[idx]) stAttendanceDayReward[idx]->setText(BufferIO::DecodeUTF8(titulo).c_str());
 			if(stAttendanceDayReq[idx]) stAttendanceDayReq[idx]->setText(epro::format(L"Req: {} NPC / {} PvP", reqNpc, reqPvp).c_str());
 			if(imgAttendanceDayIcon[idx]) {
-				const char* texPath = "textures/starships_icon.png";
-				if(tipo == "ORBE") texPath = "textures/orbs/orb_luz.png";
-				else if(tipo == "VIP") texPath = "textures/vip_badge.png";
-				else if(tipo == "CARTA") texPath = "textures/cover.jpg";
-				if(auto t = driver->getTexture(texPath)) imgAttendanceDayIcon[idx]->setImage(t);
+				if(tipo == "CARTA" && passcode > 0) {
+					auto tex = imageManager.GetTextureCard(passcode, ART, false, true);
+					imgAttendanceDayIcon[idx]->setImage(tex ? tex : imageManager.tCover[0]);
+				} else {
+					const char* texPath = "textures/boosters/starships.png";
+					if(tipo == "ORBE") texPath = "textures/orbs/orb_luz.png";
+					else if(tipo == "VIP") texPath = "textures/vip/vip_bronce.png";
+					if(auto t = driver->getTexture(texPath)) imgAttendanceDayIcon[idx]->setImage(t);
+				}
 			}
 			if(btnAttendanceDayClaim[idx]) {
 				if(reclamado) {
@@ -11173,7 +11179,7 @@ bool Game::MainLoop() {
 				(wStorePacks && wStorePacks->isVisible()) || (wPlayerProfile && wPlayerProfile->isVisible()) ||
 				(wProfileInfo && wProfileInfo->isVisible()) || (wProfileMedals && wProfileMedals->isVisible()) ||
 				(wProfileAvatars && wProfileAvatars->isVisible()) || (wEventsHub && wEventsHub->isVisible()) ||
-				(wEventsMenu && wEventsMenu->isVisible()) || (wOrbsEvent && wOrbsEvent->isVisible()) || (wClansMenu && wClansMenu->isVisible()) ||
+				(wEventsMenu && wEventsMenu->isVisible()) || (wOrbsEvent && wOrbsEvent->isVisible()) || (wAttendanceEvent && wAttendanceEvent->isVisible()) || (wClansMenu && wClansMenu->isVisible()) ||
 				(wClanDetail && wClanDetail->isVisible()) ||
 				(wMailbox && wMailbox->isVisible()) ||
 				(wRankingMenu && wRankingMenu->isVisible()) ||
@@ -11259,7 +11265,7 @@ bool Game::MainLoop() {
 						(wProfileAvatars && wProfileAvatars->isVisible()) ||
 						(wEventsHub && wEventsHub->isVisible()) ||
 						(wEventsMenu && wEventsMenu->isVisible()) ||
-						(wOrbsEvent && wOrbsEvent->isVisible()) ||
+						(wOrbsEvent && wOrbsEvent->isVisible()) || (wAttendanceEvent && wAttendanceEvent->isVisible()) ||
 						(wClansMenu && wClansMenu->isVisible()) ||
 						(wClanDetail && wClanDetail->isVisible()) ||
 						(wReplay && wReplay->isVisible()) ||
@@ -11652,6 +11658,9 @@ bool Game::MainLoop() {
 				drawNeon(btnEventsHubCardAction[1], cPurp);
 				drawNeon(btnEventsHubBack, irr::video::SColor(160, 148, 163, 184));
 				drawNeon(btnEventsHubHelp, cCyan);
+			}
+			if(wAttendanceEvent && wAttendanceEvent->isVisible()) {
+				for(int i = 0; i < 15; ++i) drawNeon(wAttendanceDayCard[i], cGold);
 			}
 			if(wOrbsEvent && wOrbsEvent->isVisible()) {
 				for(int i = 0; i < 9; ++i) {
