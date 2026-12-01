@@ -823,7 +823,12 @@ bool MenuHandler::OnEvent(const irr::SEvent& event) {
 				break;
 			}
 			case BUTTON_ATTENDANCE_HELP: {
-				mainGame->env->addMessageBox(L"Desaf\u00EDo de 15 D\u00EDas", L"Completa los duelos diarios contra NPCs y PvP del 1 al 28 de cada mes para reclamar StarShips, Orbes, Cartas y Pase VIP.");
+				mainGame->ShowScreenHelpModal(
+					L"DESAF\u00CDO DE 15 D\u00CDAS",
+					L"Completa los duelos diarios contra NPCs y jugadores PvP del 1 al 28 de cada mes para reclamar StarShips, Orbes de Esencia, Cartas y Pase VIP.\n\n"
+					L"\u2022 M\u00E1ximo 1 reclamo por d\u00EDa calendario.\n"
+					L"\u2022 Todos los premios llegan directamente a tu Buz\u00F3n."
+				);
 				break;
 			}
 			case BUTTON_ORBS_BACK: {
