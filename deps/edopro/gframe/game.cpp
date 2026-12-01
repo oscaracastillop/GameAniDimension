@@ -223,7 +223,7 @@ void Game::Initialize() {
 		lctFont.size = Scale(15);
 		loginCardTitleFont = irr::gui::CGUITTFont::createTTFont(env, lctFont, fallbackFonts);
 		auto lcdFont = textfont;
-		lcdFont.size = Scale(13);
+		lcdFont.size = Scale(16);
 		loginCardDescFont = irr::gui::CGUITTFont::createTTFont(env, lcdFont, fallbackFonts);
 #if EDOPRO_ANDROID
 		auto cif = textfont;
@@ -3821,20 +3821,21 @@ void Game::ResizeTopNavBar() {
 		stTopNavBrand->setRelativePosition(irr::core::recti(Scale(48), 0, Scale(48) + brandW, navH));
 
 	// Top Right: Currency bubbles for SS and CD
-	const int bubbleH = Scale(32);
-	const int bubbleW = Scale(115);
+	const int bubbleH = Scale(34);
+	const int ssW = Scale(182);
+	const int cdW = Scale(118);
 	const int bubbleY = (navH - bubbleH) / 2;
-	const int cdX = W - Scale(14) - bubbleW;
-	const int ssX = cdX - Scale(8) - bubbleW;
+	const int cdX = W - Scale(14) - cdW;
+	const int ssX = cdX - Scale(8) - ssW;
 
 	if(imgTopNavSS)
-		imgTopNavSS->setRelativePosition(irr::core::recti(ssX, bubbleY, ssX + bubbleW, bubbleY + bubbleH));
+		imgTopNavSS->setRelativePosition(irr::core::recti(ssX, bubbleY, ssX + ssW, bubbleY + bubbleH));
 	if(stTopNavSS)
-		stTopNavSS->setRelativePosition(irr::core::recti(ssX, bubbleY, ssX + bubbleW, bubbleY + bubbleH));
+		stTopNavSS->setRelativePosition(irr::core::recti(ssX, bubbleY, ssX + ssW, bubbleY + bubbleH));
 	if(imgTopNavCD)
-		imgTopNavCD->setRelativePosition(irr::core::recti(cdX, bubbleY, cdX + bubbleW, bubbleY + bubbleH));
+		imgTopNavCD->setRelativePosition(irr::core::recti(cdX, bubbleY, cdX + cdW, bubbleY + bubbleH));
 	if(stTopNavCD)
-		stTopNavCD->setRelativePosition(irr::core::recti(cdX, bubbleY, cdX + bubbleW, bubbleY + bubbleH));
+		stTopNavCD->setRelativePosition(irr::core::recti(cdX, bubbleY, cdX + cdW, bubbleY + bubbleH));
 
 	// Nav buttons distributed between Brand and currency bubbles (5 items)
 	const int navStartX = Scale(48) + brandW + Scale(6);
@@ -7231,13 +7232,13 @@ void Game::ResizeEconomyScreens() {
 				irr::s32 icY = Scale(10);
 				if(imgProfileHubIcons[hi])
 					imgProfileHubIcons[hi]->setRelativePosition(irr::core::recti(icX, icY, icX + icW, icY + icH));
-				irr::s32 txtTop = icY + icH + Scale(6);
+				irr::s32 txtTop = icY + icH + Scale(4);
 				if(stProfileHubTitles[hi])
-					stProfileHubTitles[hi]->setRelativePosition(irr::core::recti(Scale(12), txtTop, cardW - Scale(12), txtTop + Scale(22)));
+					stProfileHubTitles[hi]->setRelativePosition(irr::core::recti(Scale(12), txtTop, cardW - Scale(12), txtTop + Scale(28)));
 				if(stProfileHubDescs[hi])
-					stProfileHubDescs[hi]->setRelativePosition(irr::core::recti(Scale(12), txtTop + Scale(24), cardW - Scale(12), cardH - Scale(46)));
+					stProfileHubDescs[hi]->setRelativePosition(irr::core::recti(Scale(12), txtTop + Scale(32), cardW - Scale(12), cardH - Scale(48)));
 				if(btnProfileHubActions[hi])
-					btnProfileHubActions[hi]->setRelativePosition(irr::core::recti(Scale(12), cardH - Scale(40), cardW - Scale(12), cardH - Scale(10)));
+					btnProfileHubActions[hi]->setRelativePosition(irr::core::recti(Scale(12), cardH - Scale(44), cardW - Scale(12), cardH - Scale(8)));
 			}
 		}
 	}
