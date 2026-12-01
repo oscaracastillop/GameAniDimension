@@ -5161,6 +5161,7 @@ void Game::HideAllEcosystemScreens() {
 	if(wProfileAvatars) wProfileAvatars->setVisible(false);
 	if(wMyAvaHelpModal) wMyAvaHelpModal->setVisible(false);
 	if(wEventsHub) wEventsHub->setVisible(false);
+	if(wAttendanceEvent) wAttendanceEvent->setVisible(false);
 	if(wEventsMenu) wEventsMenu->setVisible(false);
 	if(wOrbsEvent) wOrbsEvent->setVisible(false);
 	if(wClansMenu) wClansMenu->setVisible(false);
@@ -5996,18 +5997,19 @@ void Game::PopulateEconomyScreens() {
 	btnEventsHubBack = env->addButton(irr::core::recti(0, 0, 10, 10), wEventsHub, BUTTON_EVENTS_HUB_BACK, L"Volver a Lobby");
 	styleDarkBtn(btnEventsHubBack);
 	{
-		const char* evIcons[2] = { "textures/events.png", "textures/orbs/orb_luz.png" };
-		const wchar_t* evTitles[2] = { L"Rompecabezas", L"Orbes de Esencia" };
-		const wchar_t* evDescs[2] = {
+		const char* evIcons[3] = { "textures/events.png", "textures/orbs/orb_luz.png", "textures/vip_badge.png" };
+		const wchar_t* evTitles[3] = { L"Rompecabezas", L"Orbes de Esencia", L"Desaf\u00EDo 15 D\u00EDas" };
+		const wchar_t* evDescs[3] = {
 			L"Gana duelos NPC o PvP del 1 al 28 de cada mes para desbloquear las 20 piezas, reclama el Top 10 o canjea fichas al cierre.",
-			L"Consigue Orbes Elementales al ganar duelos PvP o NPC e interc\u00E1mbialos por cartas al azar de su mismo atributo y rareza."
+			L"Consigue Orbes Elementales al ganar duelos PvP o NPC e interc\u00E1mbialos por cartas al azar de su mismo atributo y rareza.",
+			L"Completa duelos diarios contra NPCs y PvP del 1 al 28 de cada mes para reclamar StarShips, Orbes, Cartas y Pase VIP."
 		};
-		const wchar_t* evBtns[2] = { L"Abrir Rompecabezas", L"Abrir Orbes de Esencia" };
-		const int evIds[2] = { BUTTON_EVENTS_HUB_PUZZLE, BUTTON_EVENTS_HUB_ORBS };
-		const irr::video::SColor evColors[2] = { irr::video::SColor(255, 52, 211, 153), irr::video::SColor(255, 192, 132, 252) };
+		const wchar_t* evBtns[3] = { L"Abrir Rompecabezas", L"Abrir Orbes de Esencia", L"Abrir Desaf\u00EDo 15 D\u00EDas" };
+		const int evIds[3] = { BUTTON_EVENTS_HUB_PUZZLE, BUTTON_EVENTS_HUB_ORBS, BUTTON_EVENTS_HUB_ATTENDANCE };
+		const irr::video::SColor evColors[3] = { irr::video::SColor(255, 52, 211, 153), irr::video::SColor(255, 192, 132, 252), irr::video::SColor(255, 250, 204, 21) };
 		bool oldMip = driver->getTextureCreationFlag(irr::video::ETCF_CREATE_MIP_MAPS);
 		driver->setTextureCreationFlag(irr::video::ETCF_CREATE_MIP_MAPS, false);
-		for(int i = 0; i < 2; ++i) {
+		for(int i = 0; i < 3; ++i) {
 			wEventsHubCard[i] = makePanel(wEventsHub);
 			imgEventsHubIcon[i] = env->addImage(irr::core::recti(0, 0, 64, 64), wEventsHubCard[i], -1, 0, true);
 			imgEventsHubIcon[i]->setScaleImage(true);
@@ -6027,6 +6029,67 @@ void Game::PopulateEconomyScreens() {
 			styleCyanBtn(btnEventsHubCardAction[i]);
 		}
 		driver->setTextureCreationFlag(irr::video::ETCF_CREATE_MIP_MAPS, oldMip);
+	}
+
+	// 4f. Desafío de 15 Días (Attendance Event Screen)
+	makeCanvas(wAttendanceEvent);
+	makeHeader(wAttendanceEvent, stAttendanceTitle, L"DESAF\u00EDO DE 15 D\u00CDAS", irr::video::SColor(255, 250, 204, 21), stAttendanceDesc, L"Completa los duelos diarios contra NPCs y PvP del 1 al 28 de cada mes.");
+	stAttendanceStatus = env->addStaticText(L"Cargando...", irr::core::recti(0, 0, 10, 10), false, false, wAttendanceEvent);
+	stAttendanceStatus->setOverrideColor(irr::video::SColor(255, 52, 211, 153));
+	if(loginCardDescFont) stAttendanceStatus->setOverrideFont(loginCardDescFont);
+	btnAttendanceBack = env->addButton(irr::core::recti(0, 0, 10, 10), wAttendanceEvent, BUTTON_ATTENDANCE_BACK, L"< Eventos");
+	styleDarkBtn(btnAttendanceBack);
+	if(loginCardDescFont) btnAttendanceBack->setOverrideFont(loginCardDescFont);
+	for(int i = 0; i < 15; ++i) {
+		wAttendanceDayCard[i] = makePanel(wAttendanceEvent);
+		stAttendanceDayNum[i] = env->addStaticText(epro::format(L"D\u00CDA {}", i + 1).c_str(), irr::core::recti(0, 0, 10, 10), false, false, wAttendanceDayCard[i]);
+		stAttendanceDayNum[i]->setOverrideColor(irr::video::SColor(255, 250, 204, 21));
+		if(loginCardDescFont) stAttendanceDayNum[i]->setOverrideFont(loginCardDescFont);
+		imgAttendanceDayIcon[i] = env->addImage(irr::core::recti(0, 0, 48, 48), wAttendanceDayCard[i], -1, 0, true);
+		imgAttendanceDayIcon[i]->setScaleImage(true);
+		imgAttendanceDayIcon[i]->setUseAlphaChannel(true);
+		stAttendanceDayReward[i] = env->addStaticText(L"...", irr::core::recti(0, 0, 10, 10), false, true, wAttendanceDayCard[i]);
+		stAttendanceDayReward[i]->setWordWrap(true);
+		stAttendanceDayReward[i]->setTextAlignment(irr::gui::EGUIA_CENTER, irr::gui::EGUIA_CENTER);
+		stAttendanceDayReward[i]->setOverrideColor(irr::video::SColor(255, 226, 232, 240));
+		if(loginCardDescFont) stAttendanceDayReward[i]->setOverrideFont(loginCardDescFont);
+		stAttendanceDayReq[i] = env->addStaticText(L"", irr::core::recti(0, 0, 10, 10), false, false, wAttendanceDayCard[i]);
+		stAttendanceDayReq[i]->setTextAlignment(irr::gui::EGUIA_CENTER, irr::gui::EGUIA_CENTER);
+		stAttendanceDayReq[i]->setOverrideColor(irr::video::SColor(255, 148, 163, 184));
+		if(loginCardDescFont) stAttendanceDayReq[i]->setOverrideFont(loginCardDescFont);
+		btnAttendanceDayClaim[i] = env->addButton(irr::core::recti(0, 0, 10, 10), wAttendanceDayCard[i], BUTTON_ATTENDANCE_CLAIM_0 + i, L"Bloqueado");
+		styleDarkBtn(btnAttendanceDayClaim[i]);
+		if(loginCardDescFont) btnAttendanceDayClaim[i]->setOverrideFont(loginCardDescFont);
+	}
+
+	if(wAttendanceEvent) {
+		wAttendanceEvent->setRelativePosition(irr::core::recti(0, 0, W, H));
+		placeHeader(stAttendanceTitle, stAttendanceDesc);
+		if(stAttendanceStatus) stAttendanceStatus->setRelativePosition(irr::core::recti(pad, topY + Scale(64), W - pad - Scale(180), topY + Scale(88)));
+		if(btnAttendanceBack) btnAttendanceBack->setRelativePosition(irr::core::recti(W - pad - Scale(165), topY + Scale(2), W - pad, topY + Scale(36)));
+		const irr::s32 gridTop = topY + Scale(92);
+		const irr::s32 gridBot = botY - Scale(10);
+		const irr::s32 gapX = Scale(10);
+		const irr::s32 gapY = Scale(10);
+		const irr::s32 cardW = (W - 2 * pad - 4 * gapX) / 5;
+		const irr::s32 cardH = (gridBot - gridTop - 2 * gapY) / 3;
+		for(int i = 0; i < 15; ++i) {
+			int col = i % 5;
+			int row = i / 5;
+			irr::s32 cx = pad + col * (cardW + gapX);
+			irr::s32 cy = gridTop + row * (cardH + gapY);
+			if(wAttendanceDayCard[i]) {
+				wAttendanceDayCard[i]->setRelativePosition(irr::core::recti(cx, cy, cx + cardW, cy + cardH));
+				if(stAttendanceDayNum[i]) stAttendanceDayNum[i]->setRelativePosition(irr::core::recti(Scale(8), Scale(6), cardW - Scale(8), Scale(24)));
+				irr::s32 iconSz = std::min<irr::s32>(Scale(44), std::max<irr::s32>(Scale(28), cardH / 4));
+				if(imgAttendanceDayIcon[i]) imgAttendanceDayIcon[i]->setRelativePosition(irr::core::recti((cardW - iconSz) / 2, Scale(26), (cardW + iconSz) / 2, Scale(26) + iconSz));
+				irr::s32 btnH = Scale(28);
+				irr::s32 by = cardH - btnH - Scale(8);
+				if(btnAttendanceDayClaim[i]) btnAttendanceDayClaim[i]->setRelativePosition(irr::core::recti(Scale(8), by, cardW - Scale(8), by + btnH));
+				if(stAttendanceDayReq[i]) stAttendanceDayReq[i]->setRelativePosition(irr::core::recti(Scale(6), by - Scale(20), cardW - Scale(6), by - Scale(2)));
+				if(stAttendanceDayReward[i]) stAttendanceDayReward[i]->setRelativePosition(irr::core::recti(Scale(6), Scale(28) + iconSz, cardW - Scale(6), by - Scale(22)));
+			}
+		}
 	}
 
 	// 4e. Orbes de Esencia Screen
@@ -7452,9 +7515,9 @@ void Game::ResizeEconomyScreens() {
 		const irr::s32 cy = gridTop + (availH - cardH) / 2;
 		const irr::s32 gap = Scale(24);
 		const irr::s32 cardW = std::min<irr::s32>(Scale(360), (W - 2 * pad - gap) / 2);
-		const irr::s32 startX = (W - (2 * cardW + gap)) / 2;
+		const irr::s32 startX = (W - (3 * cardW + 2 * gap)) / 2;
 
-		for(int i = 0; i < 2; ++i) {
+		for(int i = 0; i < 3; ++i) {
 			irr::s32 cx = startX + i * (cardW + gap);
 			if(wEventsHubCard[i]) {
 				wEventsHubCard[i]->setRelativePosition(irr::core::recti(cx, cy, cx + cardW, cy + cardH));
@@ -9492,6 +9555,82 @@ void Game::OpenEventsHub() {
 	wEventsHub->setVisible(true);
 }
 
+void Game::OpenAttendanceEvent() {
+	HideAllEcosystemScreens();
+	if(wAttendanceEvent) wAttendanceEvent->setVisible(true);
+	LoadAttendanceEvent();
+}
+
+void Game::LoadAttendanceEvent() {
+	auto resp = CallSessionApi("/api/events/attendance", sessionToken);
+	if(!resp.contains("success") || !resp["success"].is_boolean() || !resp["success"].get<bool>()) {
+		if(stAttendanceStatus) {
+			stAttendanceStatus->setText(L"No hay evento de asistencia activo este mes.");
+			stAttendanceStatus->setOverrideColor(irr::video::SColor(255, 248, 113, 113));
+		}
+		return;
+	}
+	int npcHoy = SafeJsonInt(resp, "npcHoy", 0);
+	int pvpHoy = SafeJsonInt(resp, "pvpHoy", 0);
+	bool yaReclamoHoy = resp.contains("yaReclamoHoy") && resp["yaReclamoHoy"].is_boolean() && resp["yaReclamoHoy"].get<bool>();
+	int diasReclamados = SafeJsonInt(resp, "diasReclamados", 0);
+	if(stAttendanceStatus) {
+		stAttendanceStatus->setText(epro::format(L"Progreso de hoy: {} NPC | {} PvP  |  D\u00EDas reclamados: {}/15{}",
+			npcHoy, pvpHoy, diasReclamados, yaReclamoHoy ? L"  (Ya reclamaste hoy)" : L"").c_str());
+		stAttendanceStatus->setOverrideColor(irr::video::SColor(255, 52, 211, 153));
+	}
+	if(resp.contains("premios") && resp["premios"].is_array()) {
+		for(const auto& p : resp["premios"]) {
+			int dia = SafeJsonInt(p, "dia", 0);
+			if(dia < 1 || dia > 15) continue;
+			int idx = dia - 1;
+			std::string tipo = SafeJsonStr(p, "tipo", "");
+			std::string desc = SafeJsonStr(p, "descripcion", "");
+			int reqNpc = SafeJsonInt(p, "reqNpc", 0);
+			int reqPvp = SafeJsonInt(p, "reqPvp", 0);
+			bool reclamado = p.contains("reclamado") && p["reclamado"].is_boolean() && p["reclamado"].get<bool>();
+			bool disponible = p.contains("disponible") && p["disponible"].is_boolean() && p["disponible"].get<bool>();
+			if(stAttendanceDayReward[idx]) stAttendanceDayReward[idx]->setText(BufferIO::DecodeUTF8(desc).c_str());
+			if(stAttendanceDayReq[idx]) stAttendanceDayReq[idx]->setText(epro::format(L"Req: {} NPC / {} PvP", reqNpc, reqPvp).c_str());
+			if(imgAttendanceDayIcon[idx]) {
+				const char* texPath = "textures/starships_icon.png";
+				if(tipo == "ORBE") texPath = "textures/orbs/orb_luz.png";
+				else if(tipo == "VIP") texPath = "textures/vip_badge.png";
+				else if(tipo == "CARTA") texPath = "textures/cover.jpg";
+				if(auto t = driver->getTexture(texPath)) imgAttendanceDayIcon[idx]->setImage(t);
+			}
+			if(btnAttendanceDayClaim[idx]) {
+				if(reclamado) {
+					btnAttendanceDayClaim[idx]->setText(L"Reclamado");
+					btnAttendanceDayClaim[idx]->setEnabled(false);
+					btnAttendanceDayClaim[idx]->setOverrideColor(irr::video::SColor(255, 52, 211, 153));
+				} else if(disponible) {
+					btnAttendanceDayClaim[idx]->setText(L"Reclamar");
+					btnAttendanceDayClaim[idx]->setEnabled(true);
+					btnAttendanceDayClaim[idx]->setOverrideColor(irr::video::SColor(255, 250, 204, 21));
+				} else {
+					btnAttendanceDayClaim[idx]->setText(L"Bloqueado");
+					btnAttendanceDayClaim[idx]->setEnabled(false);
+					btnAttendanceDayClaim[idx]->setOverrideColor(irr::video::SColor(255, 148, 163, 184));
+				}
+			}
+		}
+	}
+}
+
+void Game::ClaimAttendanceDay(int dia) {
+	nlohmann::json body;
+	body["dia"] = dia;
+	auto resp = CallSessionApi("/api/events/attendance/claim", sessionToken, body);
+	if(resp.contains("success") && resp["success"].is_boolean() && resp["success"].get<bool>()) {
+		ShowEcosystemToast(L"\u00A1Premio reclamado! Revisa tu Buz\u00F3n.", irr::video::SColor(255, 52, 211, 153));
+	} else {
+		std::string err = SafeJsonStr(resp, "error", "No se pudo reclamar.");
+		ShowEcosystemToast(BufferIO::DecodeUTF8(err).c_str(), irr::video::SColor(255, 248, 113, 113));
+	}
+	LoadAttendanceEvent();
+}
+
 void Game::OpenOrbsEvent() {
 	HideAllEcosystemScreens();
 	auto resp = CallSessionApi("/api/events/orbs", sessionToken);
@@ -11251,6 +11390,7 @@ bool Game::MainLoop() {
 			if(wEventsHub && wEventsHub->isVisible()) {
 				drawNeon(wEventsHubCard[0], cEmer);
 				drawNeon(wEventsHubCard[1], cPurp);
+				drawNeon(wEventsHubCard[2], cGold);
 				drawNeon(btnEventsHubBack, irr::video::SColor(160, 148, 163, 184));
 				drawNeon(btnEventsHubHelp, cCyan);
 			}
