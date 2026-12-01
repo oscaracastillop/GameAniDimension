@@ -6042,6 +6042,9 @@ void Game::PopulateEconomyScreens() {
 	stAttendanceStatus->setOverrideColor(irr::video::SColor(255, 52, 211, 153));
 	if(loginCardDescFont) stAttendanceStatus->setOverrideFont(loginCardDescFont);
 	btnAttendanceBack = env->addButton(irr::core::recti(0, 0, 10, 10), wAttendanceEvent, BUTTON_ATTENDANCE_BACK, L"Volver a Eventos");
+	btnAttendanceHelp = env->addButton(irr::core::recti(0, 0, 10, 10), wAttendanceEvent, BUTTON_ATTENDANCE_HELP, L"?");
+	styleDarkBtn(btnAttendanceHelp);
+	if(loginCardDescFont) btnAttendanceHelp->setOverrideFont(loginCardDescFont);
 	styleDarkBtn(btnAttendanceBack);
 	if(loginCardDescFont) btnAttendanceBack->setOverrideFont(loginCardDescFont);
 	for(int i = 0; i < 15; ++i) {
@@ -7513,8 +7516,7 @@ void Game::ResizeEconomyScreens() {
 
 	if(wAttendanceEvent) {
 		wAttendanceEvent->setRelativePosition(irr::core::recti(0, 0, W, H));
-		if(stAttendanceTitle) stAttendanceTitle->setRelativePosition(irr::core::recti(pad, topY + Scale(2), W - pad - Scale(180), topY + Scale(36)));
-		if(stAttendanceDesc) stAttendanceDesc->setRelativePosition(irr::core::recti(pad, topY + Scale(50), W - pad - Scale(280), topY + Scale(70)));
+		placeHeaderHelp(stAttendanceTitle, Scale(280), btnAttendanceHelp, stAttendanceDesc);
 		if(stAttendanceStatus) stAttendanceStatus->setRelativePosition(irr::core::recti(W - pad - Scale(420), topY + Scale(50), W - pad, topY + Scale(70)));
 		if(btnAttendanceBack) btnAttendanceBack->setRelativePosition(irr::core::recti(W - pad - Scale(165), topY + Scale(2), W - pad, topY + Scale(36)));
 		const irr::s32 gridTop = topY + Scale(76);
@@ -7539,7 +7541,7 @@ void Game::ResizeEconomyScreens() {
 				irr::s32 availImgH = std::max<irr::s32>(Scale(40), (by - Scale(42)) - Scale(24));
 				irr::s32 iconSz = std::min<irr::s32>(Scale(76), availImgH);
 				irr::s32 iy = Scale(24) + (availImgH - iconSz) / 2;
-				if(imgAttendanceDayIcon[i]) imgAttendanceDayIcon[i]->setRelativePosition(irr::core::recti((cardW - iconSz) / 2, iy, (cardW + iconSz) / 2, iy + iconSz));
+				if(imgAttendanceDayIcon[i]) { irr::s32 iw = (attendanceCardCodes[i] > 0) ? (iconSz * 68 / 100) : std::min<irr::s32>(cardW - Scale(20), iconSz * 12 / 10); imgAttendanceDayIcon[i]->setRelativePosition(irr::core::recti((cardW - iw) / 2, iy, (cardW + iw) / 2, iy + iconSz)); }
 			}
 		}
 	}
@@ -9602,6 +9604,7 @@ void Game::LoadAttendanceEvent() {
 			if(stAttendanceDayReward[idx]) stAttendanceDayReward[idx]->setText(BufferIO::DecodeUTF8(titulo).c_str());
 			if(stAttendanceDayReq[idx]) stAttendanceDayReq[idx]->setText(epro::format(L"Req: {} NPC / {} PvP", reqNpc, reqPvp).c_str());
 			if(imgAttendanceDayIcon[idx]) {
+				attendanceCardCodes[idx] = (tipo == "CARTA") ? passcode : 0;
 				if(tipo == "CARTA" && passcode > 0) {
 					auto tex = imageManager.GetTextureCard(passcode, ART, false, true);
 					imgAttendanceDayIcon[idx]->setImage(tex ? tex : imageManager.tCover[0]);
@@ -11409,7 +11412,8 @@ bool Game::MainLoop() {
 				drawNeon(btnEventsHubHelp, cCyan);
 			}
 			if(wAttendanceEvent && wAttendanceEvent->isVisible()) {
-				drawNeon(btnAttendanceBack, cGold);
+				drawNeon(btnAttendanceBack, cSlate);
+				for(int i = 0; i < 15; ++i) { if(attendanceCardCodes[i] > 0 && imgAttendanceDayIcon[i]) { if(auto tex = imageManager.GetTextureCard(attendanceCardCodes[i], ART, false, true)) imgAttendanceDayIcon[i]->setImage(tex); } }
 				for(int i = 0; i < 15; ++i) { drawNeon(wAttendanceDayCard[i], cGold); drawNeon(btnAttendanceDayClaim[i], cGold); }
 			}
 			if(wOrbsEvent && wOrbsEvent->isVisible()) {
