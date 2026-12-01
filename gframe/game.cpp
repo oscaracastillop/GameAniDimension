@@ -7529,7 +7529,7 @@ void Game::ResizeEconomyScreens() {
 				irr::s32 availImgH = std::max<irr::s32>(Scale(40), (by - Scale(42)) - Scale(24));
 				irr::s32 iconSz = std::min<irr::s32>(Scale(76), availImgH);
 				irr::s32 iy = Scale(24) + (availImgH - iconSz) / 2;
-				if(imgAttendanceDayIcon[i]) { irr::s32 iw = (attendanceCardCodes[i] > 0) ? (iconSz * 68 / 100) : std::min<irr::s32>(cardW - Scale(20), iconSz * 12 / 10); imgAttendanceDayIcon[i]->setRelativePosition(irr::core::recti((cardW - iw) / 2, iy, (cardW + iw) / 2, iy + iconSz)); }
+				if(imgAttendanceDayIcon[i]) { irr::s32 iw = (attendanceCardCodes[i] > 0) ? (iconSz * 68 / 100) : iconSz; imgAttendanceDayIcon[i]->setRelativePosition(irr::core::recti((cardW - iw) / 2, iy, (cardW + iw) / 2, iy + iconSz)); }
 			}
 		}
 	}
@@ -9612,7 +9612,7 @@ void Game::LoadAttendanceEvent() {
 					const char* texPath = "textures/boosters/starships.png";
 					if(tipo == "ORBE") texPath = "textures/orbs/orb_luz.png";
 					else if(tipo == "VIP") texPath = "textures/vip/vip_bronce.png";
-					if(auto t = driver->getTexture(texPath)) imgAttendanceDayIcon[idx]->setImage(t);
+					bool oldMip = driver->getTextureCreationFlag(irr::video::ETCF_CREATE_MIP_MAPS); driver->setTextureCreationFlag(irr::video::ETCF_CREATE_MIP_MAPS, false); if(auto t = driver->getTexture(texPath)) imgAttendanceDayIcon[idx]->setImage(t); driver->setTextureCreationFlag(irr::video::ETCF_CREATE_MIP_MAPS, oldMip);
 				}
 			}
 			if(btnAttendanceDayClaim[idx]) {
@@ -9632,6 +9632,7 @@ void Game::LoadAttendanceEvent() {
 			}
 		}
 	}
+	ResizeEconomyScreens();
 }
 
 void Game::ClaimAttendanceDay(int dia) {
@@ -11667,6 +11668,7 @@ bool Game::MainLoop() {
 			}
 			if(wAttendanceEvent && wAttendanceEvent->isVisible()) {
 				drawNeon(btnAttendanceBack, irr::video::SColor(255, 71, 85, 105));
+				drawNeon(btnAttendanceHelp, irr::video::SColor(255, 71, 85, 105));
 				for(int i = 0; i < 15; ++i) { if(attendanceCardCodes[i] > 0 && imgAttendanceDayIcon[i]) { if(auto tex = imageManager.GetTextureCard(attendanceCardCodes[i], ART, false, true)) imgAttendanceDayIcon[i]->setImage(tex); } }
 				for(int i = 0; i < 15; ++i) { drawNeon(wAttendanceDayCard[i], cGold); drawNeon(btnAttendanceDayClaim[i], cGold); }
 			}
