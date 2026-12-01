@@ -9628,10 +9628,10 @@ void Game::ClaimAttendanceDay(int dia) {
 	body["dia"] = dia;
 	auto resp = CallSessionApi("/api/events/attendance/claim", sessionToken, body);
 	if(resp.contains("success") && resp["success"].is_boolean() && resp["success"].get<bool>()) {
-		ShowEcosystemToast(L"\u00A1Premio reclamado! Revisa tu Buz\u00F3n.", irr::video::SColor(255, 52, 211, 153));
+		if(stAttendanceStatus) { stAttendanceStatus->setText(L"\u00A1Premio reclamado! Revisa tu Buz\u00F3n."); stAttendanceStatus->setOverrideColor(irr::video::SColor(255, 52, 211, 153)); }
 	} else {
 		std::string err = SafeJsonStr(resp, "error", "No se pudo reclamar.");
-		ShowEcosystemToast(BufferIO::DecodeUTF8(err).c_str(), irr::video::SColor(255, 248, 113, 113));
+		if(stAttendanceStatus) { stAttendanceStatus->setText(BufferIO::DecodeUTF8(err).c_str()); stAttendanceStatus->setOverrideColor(irr::video::SColor(255, 248, 113, 113)); }
 	}
 	LoadAttendanceEvent();
 }
