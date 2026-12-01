@@ -601,7 +601,63 @@ public class MainActivity extends Activity {
 	}
 
 	private void launchGame() {
-		Log.i("AniDimension", "launchGame called. Working dir: " + working_directory + ", Data dir: " + data_directory);
+		Log.i("AniDimension", "launchGame called -> enforcing mandatory checkRemoteUpdates first.");
+		runOnUiThread(() -> {
+			android.widget.LinearLayout root = new android.widget.LinearLayout(MainActivity.this);
+			root.setOrientation(android.widget.LinearLayout.VERTICAL);
+			root.setGravity(android.view.Gravity.CENTER);
+			root.setBackgroundColor(android.graphics.Color.parseColor("#0A1020"));
+			try {
+				int bgId = getResources().getIdentifier("bg_update", "drawable", getPackageName());
+				if (bgId != 0) root.setBackgroundResource(bgId);
+			} catch (Exception ignored) {}
+			int pad = (int) (32 * getResources().getDisplayMetrics().density);
+			root.setPadding(pad, pad, pad, pad);
+
+			android.widget.LinearLayout card = new android.widget.LinearLayout(MainActivity.this);
+			card.setOrientation(android.widget.LinearLayout.VERTICAL);
+			card.setGravity(android.view.Gravity.CENTER);
+			card.setBackgroundColor(android.graphics.Color.parseColor("#CC0A1020"));
+			int cpad = (int) (24 * getResources().getDisplayMetrics().density);
+			card.setPadding(cpad, cpad, cpad, cpad);
+
+			TextView title = new TextView(MainActivity.this);
+			title.setText("ANI DIMENSION");
+			title.setTextSize(22f);
+			title.setTypeface(null, android.graphics.Typeface.BOLD);
+			title.setTextColor(android.graphics.Color.parseColor("#38BDF8"));
+			title.setGravity(android.view.Gravity.CENTER);
+			card.addView(title);
+
+			TextView statusText = new TextView(MainActivity.this);
+			statusText.setText("Verificando contenido del juego...");
+			statusText.setTextSize(15f);
+			statusText.setTextColor(android.graphics.Color.WHITE);
+			statusText.setGravity(android.view.Gravity.CENTER);
+			statusText.setPadding(0, cpad / 2, 0, cpad / 2);
+			card.addView(statusText);
+
+			ProgressBar progressBar = new ProgressBar(MainActivity.this, null, android.R.attr.progressBarStyleHorizontal);
+			progressBar.setIndeterminate(true);
+			android.widget.LinearLayout.LayoutParams pbLp = new android.widget.LinearLayout.LayoutParams(
+				android.widget.LinearLayout.LayoutParams.MATCH_PARENT,
+				android.widget.LinearLayout.LayoutParams.WRAP_CONTENT
+			);
+			progressBar.setLayoutParams(pbLp);
+			card.addView(progressBar);
+
+			root.addView(card, new android.widget.LinearLayout.LayoutParams(
+				android.widget.LinearLayout.LayoutParams.MATCH_PARENT,
+				android.widget.LinearLayout.LayoutParams.WRAP_CONTENT
+			));
+			setContentView(root);
+
+			checkRemoteUpdates(progressBar, statusText, () -> launchNativeGameInternal());
+		});
+	}
+
+	private void launchNativeGameInternal() {
+		Log.i("AniDimension", "launchNativeGameInternal called. Working dir: " + working_directory + ", Data dir: " + data_directory);
 		// CRITICAL: NEVER set use_windbot = true on Android.
 		// Loading Mono (libmonosgen-2.0.so / libWindbot) causes an immediate native SIGSEGV crash on Android 14 after "Juego al dia".
 		boolean use_windbot = false;
