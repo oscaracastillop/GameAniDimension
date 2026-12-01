@@ -11410,8 +11410,8 @@ bool Game::MainLoop() {
 				drawNeon(btnEventsHubHelp, cCyan);
 			}
 			if(wAttendanceEvent && wAttendanceEvent->isVisible()) {
-				drawNeon(btnAttendanceBack, cLine);
-				for(int i = 0; i < 15; ++i) { drawNeon(wAttendanceDayCard[i], cGold); drawNeon(btnAttendanceDayClaim[i], cLine); }
+				drawNeon(btnAttendanceBack, cGold);
+				for(int i = 0; i < 15; ++i) { drawNeon(wAttendanceDayCard[i], cGold); drawNeon(btnAttendanceDayClaim[i], cGold); }
 			}
 			if(wOrbsEvent && wOrbsEvent->isVisible()) {
 				for(int i = 0; i < 9; ++i) drawNeon(wOrbCards[i], i == selectedOrbAttr ? cCyan : cPurp);
