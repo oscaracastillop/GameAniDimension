@@ -7263,7 +7263,7 @@ void Game::ResizeEconomyScreens() {
 				irr::s32 ty = dy - Scale(28);
 				if(stProfileHubTitles[hi])
 					stProfileHubTitles[hi]->setRelativePosition(irr::core::recti(Scale(12), ty, cardW - Scale(12), dy - Scale(2)));
-				irr::s32 icH = std::max<irr::s32>(Scale(48), ty - Scale(14));
+				icH = std::max<irr::s32>(Scale(48), ty - Scale(14));
 				fitImage(imgProfileHubIcons[hi], cardW / 2, Scale(8), cardW - Scale(24), icH);
 			}
 		}
@@ -9985,4 +9985,3851 @@ void Game::OpenClanDetail(int clanId) {
 		int miemb = SafeJsonInt(c, "TotalMiembros", 1);
 		int maxM = SafeJsonInt(c, "MaxMiembros", 30);
 		long long expActual = c.value("Experiencia", 0LL);
-... [truncated for diff preview]
+		long long expSiguiente = c.value("ExpSiguienteNivel", 2500LL);
+		int minLvl = SafeJsonInt(c, "NivelMinimoIngreso", 1);
+		double expP = c.value("PorcentajeExp", 0.0);
+		double ssP = c.value("PorcentajeStarShips", 0.0);
+		double luckP = c.value("PorcentajeSuerte", 0.0);
+		std::wstring desc = BufferIO::DecodeUTF8(SafeJsonStr(c, "Descripcion", ""));
+
+		if(stClanDetailTitle) stClanDetailTitle->setText(epro::format(L"Clan: {}", clanNom).c_str());
+		if(stClanDetailDesc) stClanDetailDesc->setText(L"Gestiona tu clan, miembros, solicitudes y bonificaciones.");
+
+		if(stClanDetailName) stClanDetailName->setText(clanNom.c_str());
+		if(stClanDetailBadges) stClanDetailBadges->setText(epro::format(L"[Nv. {} / 50]  [{}/{} miembros]", lvl, miemb, maxM).c_str());
+		if(stClanDetailSummary) stClanDetailSummary->setText(desc.c_str());
+		if(stClanDetailBonuses) stClanDetailBonuses->setText(epro::format(L"Bonificaciones: EXP +{:.1f}% \u2022 StarShips +{:.1f}% \u2022 Luck +{:.1f}%", expP, ssP, luckP).c_str());
+		if(stClanDetailExpInfo) stClanDetailExpInfo->setText(epro::format(L"EXP Clan: {} / {} \u2022 Nivel m\u00EDn. ingreso: {}", expActual, expSiguiente, minLvl).c_str());
+
+		if(btnClanDetailLeave) btnClanDetailLeave->setVisible(myClanId == clanId);
+		if(btnClanDetailRequest) {
+			btnClanDetailRequest->setVisible(myClanId != clanId);
+			btnClanDetailRequest->setEnabled(myClanId == 0);
+		}
+
+		if(resp.contains("solicitudes") && resp["solicitudes"].is_array() && myClanIsLeader) {
+			for(const auto& s : resp["solicitudes"]) {
+				ClanRequestItem rq;
+				rq.id = SafeJsonInt(s, "Id", 0);
+				rq.usuarioId = SafeJsonInt(s, "UsuarioId", 0);
+				rq.usuario = BufferIO::DecodeUTF8(SafeJsonStr(s, "Usuario", ""));
+				rq.nivel = SafeJsonInt(s, "Nivel", 1);
+				rq.fechaSolicitud = BufferIO::DecodeUTF8(SafeJsonStr(s, "FechaSolicitud", ""));
+				clanRequests.push_back(rq);
+			}
+		}
+
+		if(pnlClanRequestsTable) {
+			pnlClanRequestsTable->setVisible(myClanIsLeader);
+			if(stClanNoRequests) stClanNoRequests->setVisible(clanRequests.empty());
+			for(int i = 0; i < 4; ++i) {
+				if(i < (int)clanRequests.size()) {
+					const auto& rq = clanRequests[i];
+					if(stClanReqUser[i]) {
+						stClanReqUser[i]->setText(epro::format(L"{} (Nv. {})", rq.usuario, rq.nivel).c_str());
+						stClanReqUser[i]->setVisible(true);
+					}
+					if(btnClanReqAccept[i]) btnClanReqAccept[i]->setVisible(true);
+					if(btnClanReqReject[i]) btnClanReqReject[i]->setVisible(true);
+				} else {
+					if(stClanReqUser[i]) stClanReqUser[i]->setVisible(false);
+					if(btnClanReqAccept[i]) btnClanReqAccept[i]->setVisible(false);
+					if(btnClanReqReject[i]) btnClanReqReject[i]->setVisible(false);
+				}
+			}
+		}
+
+		if(resp.contains("miembros") && resp["miembros"].is_array()) {
+			for(const auto& m : resp["miembros"]) {
+				ClanMemberItem mb;
+				mb.usuarioId = SafeJsonInt(m, "UsuarioId", 0);
+				mb.usuario = BufferIO::DecodeUTF8(SafeJsonStr(m, "Usuario", ""));
+				mb.rol = BufferIO::DecodeUTF8(SafeJsonStr(m, "RolClan", "Miembro"));
+				mb.nivel = SafeJsonInt(m, "Nivel", 1);
+				mb.expAportada = m.value("ExperienciaAportada", 0LL);
+				mb.fechaIngreso = BufferIO::DecodeUTF8(SafeJsonStr(m, "FechaIngreso", ""));
+				clanMembers.push_back(mb);
+			}
+		}
+	}
+
+	clanMemberPage = 0;
+	RefreshClanMembersPage();
+	ResizeEconomyScreens();
+	wClanDetail->setVisible(true);
+}
+
+void Game::RefreshClanMembersPage() {
+	int total = (int)clanMembers.size();
+	int totalPages = std::max(1, (total + 5) / 6);
+	if(clanMemberPage >= totalPages) clanMemberPage = totalPages - 1;
+	if(clanMemberPage < 0) clanMemberPage = 0;
+
+	if(stClanMemTotal) stClanMemTotal->setText(epro::format(L"Total: {} miembro(s)", total).c_str());
+	if(stClanMemPage) stClanMemPage->setText(epro::format(L"P\u00E1gina {} de {}", clanMemberPage + 1, totalPages).c_str());
+	if(btnClanMemPrev) btnClanMemPrev->setEnabled(clanMemberPage > 0);
+	if(btnClanMemNext) btnClanMemNext->setEnabled(clanMemberPage + 1 < totalPages);
+
+	int startIdx = clanMemberPage * 6;
+	for(int r = 0; r < 6; ++r) {
+		int idx = startIdx + r;
+		if(idx < total) {
+			const auto& mb = clanMembers[idx];
+			if(stClanMemUser[r]) {
+				stClanMemUser[r]->setText(mb.usuario.c_str());
+				stClanMemUser[r]->setVisible(true);
+			}
+			if(stClanMemRole[r]) {
+				stClanMemRole[r]->setText(mb.rol.c_str());
+				stClanMemRole[r]->setVisible(true);
+			}
+			if(stClanMemLevel[r]) {
+				stClanMemLevel[r]->setText(epro::format(L"Nv. {}", mb.nivel).c_str());
+				stClanMemLevel[r]->setVisible(true);
+			}
+			if(stClanMemExp[r]) {
+				stClanMemExp[r]->setText(epro::format(L"{} EXP", mb.expAportada).c_str());
+				stClanMemExp[r]->setVisible(true);
+			}
+			if(stClanMemDate[r]) {
+				stClanMemDate[r]->setText(mb.fechaIngreso.substr(0, 10).c_str());
+				stClanMemDate[r]->setVisible(true);
+			}
+			if(btnClanMemKick[r]) {
+				bool canKick = myClanIsLeader && (myClanId == currentViewingClanId) && (mb.rol != L"LIDER" && mb.rol != L"L\u00CDDER");
+				btnClanMemKick[r]->setVisible(canKick);
+				btnClanMemKick[r]->setEnabled(canKick);
+			}
+		} else {
+			if(stClanMemUser[r]) stClanMemUser[r]->setVisible(false);
+			if(stClanMemRole[r]) stClanMemRole[r]->setVisible(false);
+			if(stClanMemLevel[r]) stClanMemLevel[r]->setVisible(false);
+			if(stClanMemExp[r]) stClanMemExp[r]->setVisible(false);
+			if(stClanMemDate[r]) stClanMemDate[r]->setVisible(false);
+			if(btnClanMemKick[r]) btnClanMemKick[r]->setVisible(false);
+		}
+	}
+}
+
+void Game::RequestJoinClanId(int clanId) {
+	if(clanId <= 0) return;
+	nlohmann::json body;
+	body["clanId"] = clanId;
+	auto resp = CallSessionApi("/api/clans/request", sessionToken, body.dump());
+	PopupMessage(BufferIO::DecodeUTF8(SafeJsonStr(resp, resp.value("success", false) ? "mensaje" : "error", "Procesado.")));
+	OpenClansMenu(ebClanSearch ? ebClanSearch->getText() : L"");
+}
+
+void Game::RespondClanRequestId(int reqId, bool accept) {
+	if(reqId <= 0) return;
+	nlohmann::json body;
+	body["solicitudId"] = reqId;
+	body["aceptar"] = accept;
+	auto resp = CallSessionApi("/api/clans/respond", sessionToken, body.dump());
+	PopupMessage(BufferIO::DecodeUTF8(SafeJsonStr(resp, resp.value("success", false) ? "mensaje" : "error", "Procesado.")));
+	if(currentViewingClanId > 0) OpenClanDetail(currentViewingClanId);
+}
+
+void Game::KickClanMember(int targetUserId) {
+	if(targetUserId <= 0 || currentViewingClanId <= 0) return;
+	nlohmann::json body;
+	body["clanId"] = currentViewingClanId;
+	body["miembroId"] = targetUserId;
+	auto resp = CallSessionApi("/api/clans/kick", sessionToken, body.dump());
+	PopupMessage(BufferIO::DecodeUTF8(SafeJsonStr(resp, resp.value("success", false) ? "mensaje" : "error", "Procesado.")));
+	OpenClanDetail(currentViewingClanId);
+}
+
+void Game::RequestLeaveMyClan() {
+	if(myClanId <= 0) return;
+	pendingConfirmType = 10;
+	pendingConfirmId = myClanId;
+	stConfirmPurchaseTitle->setText(L"SALIR DEL CLAN");
+	stConfirmPurchaseMsg->setText(L"\u00BFEst\u00E1s seguro de salir de tu clan actual?");
+	wConfirmPurchase->setVisible(true);
+	env->getRootGUIElement()->bringToFront(wConfirmPurchase);
+}
+
+void Game::SubmitCreateClan() {
+	std::string nom = ebClanCreateName ? BufferIO::EncodeUTF8(ebClanCreateName->getText()) : "";
+	std::string desc = ebClanCreateDesc ? BufferIO::EncodeUTF8(ebClanCreateDesc->getText()) : "";
+	int minLvl = 1;
+	if(ebClanCreateMinLvl) {
+		try { minLvl = std::stoi(BufferIO::EncodeUTF8(ebClanCreateMinLvl->getText())); } catch(...) { minLvl = 1; }
+	}
+	nlohmann::json body;
+	body["nombre"] = nom;
+	body["descripcion"] = desc;
+	body["nivelMinimo"] = std::max(1, std::min(300, minLvl));
+	auto resp = CallSessionApi("/api/clans/create", sessionToken, body.dump());
+	if(pnlClanCreate) pnlClanCreate->setVisible(false);
+	PopupMessage(BufferIO::DecodeUTF8(SafeJsonStr(resp, resp.value("success", false) ? "mensaje" : "error", "Procesado.")));
+	OpenClansMenu();
+}
+
+void Game::OpenMailbox(int returnTo) {
+	mailboxReturnTarget = returnTo;
+	if(mTopMenu) mTopMenu->setVisible(false);
+	if(wBtnSettings) wBtnSettings->setVisible(false);
+	HideAllEcosystemScreens();
+
+	auto resp = CallSessionApi("/api/mailbox", sessionToken);
+	mailboxItems.clear();
+	if(resp.contains("success") && resp["success"].is_boolean() && resp["success"].get<bool>()) {
+		if(resp.contains("items") && resp["items"].is_array()) {
+			for(const auto& x : resp["items"]) {
+				MailboxEntry it;
+				it.id = x.value("id", 0LL);
+				it.tipoItem = SafeJsonStr(x, "tipoItem", "");
+				it.referenciaId = SafeJsonInt(x, "referenciaId", 0);
+				it.titulo = BufferIO::DecodeUTF8(SafeJsonStr(x, "titulo", ""));
+				it.descripcion = BufferIO::DecodeUTF8(SafeJsonStr(x, "descripcion", ""));
+				it.origen = BufferIO::DecodeUTF8(SafeJsonStr(x, "origen", "TIENDA"));
+				it.estado = SafeJsonStr(x, "estado", "PENDIENTE");
+				std::string fStr = SafeJsonStr(x, "fechaCreacion", "");
+				if(!fStr.empty() && fStr.length() >= 10) {
+					std::string y = fStr.substr(0, 4);
+					std::string m = fStr.substr(5, 2);
+					std::string d = fStr.substr(8, 2);
+					it.fecha = BufferIO::DecodeUTF8(d + "/" + m + "/" + y);
+				} else {
+					it.fecha = L"—";
+				}
+				mailboxItems.push_back(it);
+			}
+		}
+	}
+	mailboxPage = 0;
+	RefreshMailboxPage();
+	ResizeEconomyScreens();
+	wMailbox->setVisible(true);
+}
+
+void Game::RefreshMailboxPage() {
+	int total = (int)mailboxItems.size();
+	int totalPages = std::max(1, (total + MAILBOX_PAGE_SIZE - 1) / MAILBOX_PAGE_SIZE);
+	if(mailboxPage >= totalPages) mailboxPage = totalPages - 1;
+	if(mailboxPage < 0) mailboxPage = 0;
+
+	if(stMbInfo) stMbInfo->setText(epro::format(L"Total: {} registro(s)", total).c_str());
+	if(stMbPage) stMbPage->setText(epro::format(L"P\u00E1gina {} de {}", mailboxPage + 1, totalPages).c_str());
+	if(btnMbPrev) btnMbPrev->setEnabled(mailboxPage > 0);
+	if(btnMbNext) btnMbNext->setEnabled(mailboxPage + 1 < totalPages);
+
+	for(int r = 0; r < 8; ++r) {
+		int itemIdx = mailboxPage * MAILBOX_PAGE_SIZE + r;
+		if(itemIdx < total) {
+			const auto& it = mailboxItems[itemIdx];
+			if(pnlMbRow[r]) pnlMbRow[r]->setVisible(true);
+			bool pend = (it.estado == "PENDIENTE");
+			if(stMbRowStatus[r]) {
+				stMbRowStatus[r]->setText(BufferIO::DecodeUTF8(it.estado).c_str());
+				stMbRowStatus[r]->setOverrideColor(pend ? irr::video::SColor(255, 251, 191, 36) : irr::video::SColor(255, 52, 211, 153));
+			}
+			if(stMbRowItem[r]) stMbRowItem[r]->setText(it.titulo.c_str());
+			if(stMbRowDetail[r]) stMbRowDetail[r]->setText(it.descripcion.c_str());
+			if(stMbRowOrigin[r]) stMbRowOrigin[r]->setText(it.origen.c_str());
+			if(stMbRowDate[r]) stMbRowDate[r]->setText(it.fecha.c_str());
+
+			if(pend) {
+				if(stMbRowProcessed[r]) stMbRowProcessed[r]->setVisible(false);
+				if(btnMbRowClaim[r]) {
+					btnMbRowClaim[r]->setText((it.tipoItem == "POTENCIADOR" || it.tipoItem == "POTENCIADOR_CUSTOM") ? L"Reclamar y Potenciar" : L"Reclamar");
+					btnMbRowClaim[r]->setVisible(true);
+				}
+				if(btnMbRowDiscard[r]) btnMbRowDiscard[r]->setVisible(true);
+			} else {
+				if(btnMbRowClaim[r]) btnMbRowClaim[r]->setVisible(false);
+				if(btnMbRowDiscard[r]) btnMbRowDiscard[r]->setVisible(false);
+				if(stMbRowProcessed[r]) stMbRowProcessed[r]->setVisible(true);
+			}
+		} else {
+			if(pnlMbRow[r]) pnlMbRow[r]->setVisible(false);
+		}
+	}
+}
+
+void Game::ResolveMailboxRow(int r, bool claim) {
+	int itemIdx = mailboxPage * MAILBOX_PAGE_SIZE + r;
+	if(itemIdx < 0 || itemIdx >= (int)mailboxItems.size()) return;
+	nlohmann::json body;
+	body["buzonId"] = mailboxItems[itemIdx].id;
+	body["accion"] = claim ? "RECLAMAR" : "DESCARTAR";
+	auto resp = CallSessionApi("/api/mailbox/resolve", sessionToken, body.dump());
+	if(resp.contains("success") && resp["success"].is_boolean() && resp["success"].get<bool>()) {
+		PopupMessage(BufferIO::DecodeUTF8(SafeJsonStr(resp, "mensaje", "Procesado.")));
+		OpenMailbox(mailboxReturnTarget);
+	} else {
+		PopupMessage(BufferIO::DecodeUTF8(SafeJsonStr(resp, "error", "No se pudo procesar el elemento.")));
+	}
+}
+
+void Game::PopulateTabSettingsWindow() {
+	//tab
+	infosExpanded = 0;
+	wInfos = AlignElementWithParent(irr::gui::CGUICustomTabControl::addCustomTabControl(env, Scale(1, 275, 301, 639), 0, true));
+	wInfos->setVisible(false);
+	//info
+	{
+		irr::gui::IGUITab* tabInfo = wInfos->addTab(gDataManager->GetSysString(1270).data());
+		defaultStrings.emplace_back(tabInfo, 1270);
+		{
+			auto name = irr::gui::CGUICustomText::addCustomText(L"", true, env, tabInfo, -1, Scale(10, 10, 287, 32));
+			name->setTextAlignment(irr::gui::EGUIA_CENTER, irr::gui::EGUIA_CENTER);
+			name->setTextAutoScrolling(irr::gui::CGUICustomText::LEFT_TO_RIGHT_BOUNCING, 0, 1.0f, 0, 120, 300);
+			stName = name;
+		}
+		stInfo = irr::gui::CGUICustomText::addCustomText(L"", false, env, tabInfo, -1, Scale(15, 37, 287, 60));
+		stInfo->setWordWrap(true);
+		stInfo->setOverrideColor(skin::CARDINFO_TYPES_COLOR_VAL);
+		stDataInfo = irr::gui::CGUICustomText::addCustomText(L"", false, env, tabInfo, -1, Scale(15, 60, 287, 83));
+		stDataInfo->setWordWrap(true);
+		stDataInfo->setOverrideColor(skin::CARDINFO_STATS_COLOR_VAL);
+		stSetName = irr::gui::CGUICustomText::addCustomText(L"", false, env, tabInfo, -1, Scale(15, 83, 287, 106));
+		stSetName->setWordWrap(true);
+		stSetName->setOverrideColor(skin::CARDINFO_ARCHETYPE_TEXT_COLOR_VAL);
+		stSetName->setVisible(!gGameConfig->chkHideSetname);
+		stPasscodeScope = irr::gui::CGUICustomText::addCustomText(L"", false, env, tabInfo, -1, Scale(15, 106, 287, 129));
+		stPasscodeScope->setWordWrap(true);
+		stPasscodeScope->setOverrideColor(skin::CARDINFO_PASSCODE_SCOPE_TEXT_COLOR_VAL);
+		stPasscodeScope->setVisible(!gGameConfig->hidePasscodeScope);
+		{
+			auto text = irr::gui::CGUICustomText::addCustomText(L"", false, env, tabInfo, -1, Scale(15, 129, 287, 324));
+			text->enableScrollBar();
+			stText = text;
+		}
+		stText->setWordWrap(true);
+		if(cardInfoFont) {
+			stName->setOverrideFont(cardInfoFont);
+			stInfo->setOverrideFont(cardInfoYellowFont ? cardInfoYellowFont : cardInfoFont);
+			stDataInfo->setOverrideFont(cardInfoYellowFont ? cardInfoYellowFont : cardInfoFont);
+			stSetName->setOverrideFont(cardInfoYellowFont ? cardInfoYellowFont : cardInfoFont);
+			stPasscodeScope->setOverrideFont(cardInfoFont);
+			stText->setOverrideFont(cardInfoFont);
+		}
+	}
+	//log
+	{
+		tabLog = wInfos->addTab(gDataManager->GetSysString(1271).data());
+		defaultStrings.emplace_back(tabLog, 1271);
+		lstLog = env->addListBox(Scale(10, 10, 290, 290), tabLog, LISTBOX_LOG, false);
+		lstLog->setItemHeight(Scale(18));
+		btnClearLog = env->addButton(Scale(160, 300, 260, 325), tabLog, BUTTON_CLEAR_LOG, gDataManager->GetSysString(1272).data());
+		defaultStrings.emplace_back(btnClearLog, 1272);
+		btnExpandLog = env->addButton(Scale(40, 300, 140, 325), tabLog, BUTTON_EXPAND_INFOBOX, gDataManager->GetSysString(2043).data());
+		defaultStrings.emplace_back(btnExpandLog, 2043);
+	}
+	//chat
+	{
+		tabChat = wInfos->addTab(gDataManager->GetSysString(1279).data());
+		defaultStrings.emplace_back(tabChat, 1279);
+		lstChat = env->addListBox(Scale(10, 10, 290, 290), tabChat, -1, false);
+		lstChat->setItemHeight(Scale(18));
+		btnClearChat = env->addButton(Scale(160, 300, 260, 325), tabChat, BUTTON_CLEAR_CHAT, gDataManager->GetSysString(1282).data());
+		defaultStrings.emplace_back(btnClearChat, 1282);
+		btnExpandChat = env->addButton(Scale(40, 300, 140, 325), tabChat, BUTTON_EXPAND_INFOBOX, gDataManager->GetSysString(2043).data());
+		defaultStrings.emplace_back(btnExpandChat, 2043);
+	}
+	//system
+	{
+		irr::s32 cur_y = 20;
+		constexpr auto y_incr = 30;
+		auto GetNextRect = [&cur_y, y_incr, this] {
+			auto cur = cur_y;
+			cur_y += y_incr;
+			return Scale<irr::s32>(20, cur, 280, cur + 25);
+		};
+		auto GetCurrentRectWithXOffset = [&cur_y, this](irr::s32 x1, irr::s32 x2, bool is_scrollbar = false) {
+			return Scale<irr::s32>(x1, cur_y + (is_scrollbar * 5), x2, cur_y + 25 - (is_scrollbar * 5));
+		};
+		irr::gui::IGUITab* _tabSystem = wInfos->addTab(gDataManager->GetSysString(1273).data());
+		defaultStrings.emplace_back(_tabSystem, 1273);
+		tabSystem = irr::gui::Panel::addPanel(env, _tabSystem, -1, { {}, _tabSystem->getAbsolutePosition().getSize() }, true, false);
+		auto tabPanel = tabSystem->getSubpanel();
+		tabSettings.chkIgnoreOpponents = env->addCheckBox(gGameConfig->chkIgnore1, GetNextRect(), tabPanel, CHECKBOX_IGNORE_OPPONENTS, gDataManager->GetSysString(1290).data());
+		menuHandler.MakeElementSynchronized(tabSettings.chkIgnoreOpponents);
+		defaultStrings.emplace_back(tabSettings.chkIgnoreOpponents, 1290);
+		tabSettings.chkIgnoreSpectators = env->addCheckBox(gGameConfig->chkIgnore2, GetNextRect(), tabPanel, CHECKBOX_IGNORE_SPECTATORS, gDataManager->GetSysString(1291).data());
+		menuHandler.MakeElementSynchronized(tabSettings.chkIgnoreSpectators);
+		defaultStrings.emplace_back(tabSettings.chkIgnoreSpectators, 1291);
+		tabSettings.chkQuickAnimation = env->addCheckBox(gGameConfig->quick_animation, GetNextRect(), tabPanel, CHECKBOX_QUICK_ANIMATION, gDataManager->GetSysString(1299).data());
+		menuHandler.MakeElementSynchronized(tabSettings.chkQuickAnimation);
+		defaultStrings.emplace_back(tabSettings.chkQuickAnimation, 1299);
+		tabSettings.chkTopdown = env->addCheckBox(gGameConfig->topdown_view, GetNextRect(), tabPanel, CHECKBOX_TOPDOWN, gDataManager->GetSysString(2093).data());
+		menuHandler.MakeElementSynchronized(tabSettings.chkTopdown);
+		defaultStrings.emplace_back(tabSettings.chkTopdown, 2093);
+		tabSettings.chkKeepFieldRatio = env->addCheckBox(gGameConfig->keep_aspect_ratio, GetNextRect(), tabPanel, CHECKBOX_KEEP_FIELD_ASPECT_RATIO, gDataManager->GetSysString(2094).data());
+		menuHandler.MakeElementSynchronized(tabSettings.chkKeepFieldRatio);
+		defaultStrings.emplace_back(tabSettings.chkKeepFieldRatio, 2094);
+		tabSettings.chkAlternativePhaseLayout = env->addCheckBox(gGameConfig->alternative_phase_layout, GetNextRect(), tabPanel, CHECKBOX_ALTERNATIVE_PHASE_LAYOUT, gDataManager->GetSysString(1298).data());
+		menuHandler.MakeElementSynchronized(tabSettings.chkAlternativePhaseLayout);
+		defaultStrings.emplace_back(tabSettings.chkAlternativePhaseLayout, 1298);
+		tabSettings.chkHideChainButtons = env->addCheckBox(gGameConfig->chkHideHintButton, GetNextRect(), tabPanel, CHECKBOX_CHAIN_BUTTONS, gDataManager->GetSysString(1355).data());
+		menuHandler.MakeElementSynchronized(tabSettings.chkHideChainButtons);
+		defaultStrings.emplace_back(tabSettings.chkHideChainButtons, 1355);
+		tabSettings.chkAutoChainOrder = env->addCheckBox(gGameConfig->chkAutoChain, GetNextRect(), tabPanel, CHECKBOX_AUTO_CHAIN_ORDER, gDataManager->GetSysString(1276).data());
+		menuHandler.MakeElementSynchronized(tabSettings.chkAutoChainOrder);
+		defaultStrings.emplace_back(tabSettings.chkAutoChainOrder, 1276);
+		// audio
+		{
+			const auto next_rect = GetNextRect();
+			tabSettings.stNoAudioBackend = env->addStaticText(gDataManager->GetSysString(2058).data(), next_rect, false, true, tabPanel);
+			defaultStrings.emplace_back(tabSettings.stNoAudioBackend, 2058);
+			tabSettings.stNoAudioBackend->setVisible(false);
+			tabSettings.chkEnableSound = env->addCheckBox(gGameConfig->enablesound, next_rect, tabPanel, CHECKBOX_ENABLE_SOUND, gDataManager->GetSysString(2047).data());
+			menuHandler.MakeElementSynchronized(tabSettings.chkEnableSound);
+			defaultStrings.emplace_back(tabSettings.chkEnableSound, 2047);
+		}
+		{
+			tabSettings.stSoundVolume = env->addStaticText(gDataManager->GetSysString(2049).data(), GetCurrentRectWithXOffset(20, 80), false, true, tabPanel);
+			defaultStrings.emplace_back(tabSettings.stSoundVolume, 2049);
+			tabSettings.scrSoundVolume = env->addScrollBar(true, GetCurrentRectWithXOffset(85, 280, true), tabPanel, SCROLL_SOUND_VOLUME);
+			menuHandler.MakeElementSynchronized(tabSettings.scrSoundVolume);
+			tabSettings.scrSoundVolume->setMax(100);
+			tabSettings.scrSoundVolume->setMin(0);
+			tabSettings.scrSoundVolume->setPos(gGameConfig->soundVolume);
+			tabSettings.scrSoundVolume->setLargeStep(1);
+			tabSettings.scrSoundVolume->setSmallStep(1);
+			cur_y += y_incr;
+		}
+		tabSettings.chkEnableMusic = env->addCheckBox(gGameConfig->enablemusic, GetNextRect(), tabPanel, CHECKBOX_ENABLE_MUSIC, gDataManager->GetSysString(2046).data());
+		menuHandler.MakeElementSynchronized(tabSettings.chkEnableMusic);
+		defaultStrings.emplace_back(tabSettings.chkEnableMusic, 2046);
+		{
+			tabSettings.stMusicVolume = env->addStaticText(gDataManager->GetSysString(2048).data(), GetCurrentRectWithXOffset(20, 80), false, true, tabPanel);
+			defaultStrings.emplace_back(tabSettings.stMusicVolume, 2048);
+			tabSettings.scrMusicVolume = env->addScrollBar(true, GetCurrentRectWithXOffset(85, 280, true), tabPanel, SCROLL_MUSIC_VOLUME);
+			menuHandler.MakeElementSynchronized(tabSettings.scrMusicVolume);
+			tabSettings.scrMusicVolume->setMax(100);
+			tabSettings.scrMusicVolume->setMin(0);
+			tabSettings.scrMusicVolume->setPos(gGameConfig->musicVolume);
+			tabSettings.scrMusicVolume->setLargeStep(1);
+			tabSettings.scrMusicVolume->setSmallStep(1);
+			cur_y += y_incr;
+		}
+		tabSettings.chkNoChainDelay = env->addCheckBox(gGameConfig->chkWaitChain, irr::core::recti(0, 0, 0, 0), tabPanel, CHECKBOX_NO_CHAIN_DELAY, gDataManager->GetSysString(1277).data());
+		menuHandler.MakeElementSynchronized(tabSettings.chkNoChainDelay);
+		defaultStrings.emplace_back(tabSettings.chkNoChainDelay, 1277);
+		tabSettings.chkNoChainDelay->setVisible(false);
+		tabSettings.chkIgnoreDeckContents = env->addCheckBox(gGameConfig->ignoreDeckContents, irr::core::recti(0, 0, 0, 0), tabPanel, CHECKBOX_IGNORE_DECK_CONTENTS, gDataManager->GetSysString(12119).data());
+		menuHandler.MakeElementSynchronized(tabSettings.chkIgnoreDeckContents);
+		defaultStrings.emplace_back(tabSettings.chkIgnoreDeckContents, 12119);
+		tabSettings.chkIgnoreDeckContents->setVisible(false);
+		// Check OnResize for button placement information
+		cur_y += 5;
+		btnTabShowSettings = env->addButton(GetNextRect(), tabPanel, BUTTON_SHOW_SETTINGS, gDataManager->GetSysString(2059).data());
+		defaultStrings.emplace_back(btnTabShowSettings, 2059);
+		/* padding = */ env->addStaticText(L"", Scale(20, cur_y, 280, cur_y + 10), false, true, tabPanel, -1, false);
+	}
+	//repositories (oculta del tab bar)
+	{
+		tabRepositories = env->addTab(Scale(0, 0, 1, 1), wInfos, -1);
+		tabRepositories->setVisible(false);
+		tabRepositories->setEnabled(false);
+		mTabRepositories = irr::gui::CGUICustomContextMenu::addCustomContextMenu(env, tabRepositories, -1, Scale(1, 275, 301, 639));
+		mTabRepositories->setCloseHandling(irr::gui::ECONTEXT_MENU_CLOSE::ECMC_HIDE);
+	}
+}
+
+void Game::PopulateSettingsWindow() {
+	gSettings.tabcontrolwindow = irr::gui::CGUIWindowedTabControl::addCGUIWindowedTabControl(env, Scale(180, 85, 840, 515), gDataManager->GetSysString(1273).data());
+
+	gSettings.window = gSettings.tabcontrolwindow->getWindow();
+	defaultStrings.emplace_back(gSettings.window, 1273);
+	gSettings.window->setVisible(false);
+
+	irr::s32 cur_y = 5;
+	irr::s32 cur_x = 15;
+	constexpr auto y_incr = 30;
+	constexpr auto x_incr = 325;
+	auto ResetXandY = [&cur_y, base_y = cur_y, &cur_x, base_x = cur_x] {
+		cur_y = base_y;
+		cur_x = base_x;
+	};
+	auto IncrementXorY = [&cur_y, y_incr, &cur_x, x_incr] {
+		if(cur_x > x_incr) {
+			cur_x -= x_incr;
+			cur_y += y_incr;
+		} else
+			cur_x += x_incr;
+	};
+	auto GetNextRect = [&cur_y, &cur_x, &IncrementXorY, this] {
+		auto cury = cur_y;
+		auto curx = cur_x;
+		IncrementXorY();
+		return Scale<irr::s32>(curx, cury, curx + 305, cury + 25);
+	};
+	auto GetCurrentRectWithXOffset = [&cur_y, &cur_x, this](irr::s32 x1, irr::s32 x2, bool is_scrollbar_text = false) {
+		const auto x_incr = cur_x - 15;
+		return Scale<irr::s32>(x1 + x_incr, cur_y, x2 + x_incr, cur_y + 25 - (is_scrollbar_text * 5));
+	};
+	{
+		gSettings.client.construct(env, gSettings.tabcontrolwindow, gDataManager->GetSysString(2088).data());
+		defaultStrings.emplace_back(gSettings.client.tab, 2088);
+
+		auto* sPanel = gSettings.client.panel->getSubpanel();
+		gSettings.chkShowScopeLabel = env->addCheckBox(gGameConfig->showScopeLabel, Scale(0, 0, 10, 10), sPanel, CHECKBOX_SHOW_SCOPE_LABEL, gDataManager->GetSysString(2076).data());
+		gSettings.chkShowScopeLabel->setVisible(false);
+		defaultStrings.emplace_back(gSettings.chkShowScopeLabel, 2076);
+		gSettings.chkShowFPS = env->addCheckBox(gGameConfig->showFPS, GetNextRect(), sPanel, CHECKBOX_SHOW_FPS, gDataManager->GetSysString(1445).data());
+		defaultStrings.emplace_back(gSettings.chkShowFPS, 1445);
+		gSettings.chkHideSetname = env->addCheckBox(gGameConfig->chkHideSetname, Scale(0, 0, 10, 10), sPanel, CHECKBOX_HIDE_ARCHETYPES, gDataManager->GetSysString(1354).data());
+		defaultStrings.emplace_back(gSettings.chkHideSetname, 1354);
+		gSettings.chkHidePasscodeScope = env->addCheckBox(gGameConfig->hidePasscodeScope, Scale(0, 0, 10, 10), sPanel, CHECKBOX_HIDE_PASSCODE_SCOPE, gDataManager->GetSysString(2063).data());
+		defaultStrings.emplace_back(gSettings.chkHidePasscodeScope, 2063);
+		gSettings.chkFilterBot = env->addCheckBox(gGameConfig->filterBot, Scale(0, 0, 10, 10), sPanel, CHECKBOX_FILTER_BOT, gDataManager->GetSysString(2069).data());
+		defaultStrings.emplace_back(gSettings.chkFilterBot, 2069);
+		{
+			gSettings.stCurrentSkin = env->addStaticText(gDataManager->GetSysString(2064).data(), Scale(0, 0, 10, 10), false, true, sPanel);
+			defaultStrings.emplace_back(gSettings.stCurrentSkin, 2064);
+			gSettings.cbCurrentSkin = AddComboBox(env, Scale(0, 0, 10, 10), sPanel, COMBOBOX_CURRENT_SKIN);
+			ReloadCBCurrentSkin();
+			gSettings.stCurrentSkin->setVisible(false);
+			gSettings.cbCurrentSkin->setVisible(false);
+		}
+		{
+			gSettings.stCurrentLocale = env->addStaticText(gDataManager->GetSysString(2067).data(), GetCurrentRectWithXOffset(15, 90), false, true, sPanel);
+			defaultStrings.emplace_back(gSettings.stCurrentLocale, 2067);
+			PopulateLocales();
+			gSettings.cbCurrentLocale = AddComboBox(env, GetCurrentRectWithXOffset(95, 320), sPanel, COMBOBOX_CURRENT_LOCALE);
+			auto selectedLocale = gSettings.cbCurrentLocale->addItem(L"English");
+			for(const auto& _locale : locales) {
+				auto& locale = _locale.first;
+				auto itemIndex = gSettings.cbCurrentLocale->addItem(Utils::ToUnicodeIfNeeded(locale).data());
+				if(gGameConfig->locale == locale) {
+					selectedLocale = itemIndex;
+				}
+			}
+			gSettings.cbCurrentLocale->setSelected(selectedLocale);
+			IncrementXorY();
+		}
+		gSettings.btnReloadSkin = env->addButton(Scale(0, 0, 10, 10), sPanel, BUTTON_RELOAD_SKIN, gDataManager->GetSysString(2066).data());
+		defaultStrings.emplace_back(gSettings.btnReloadSkin, 2066);
+		{
+			gSettings.stDpiScale = env->addStaticText(gDataManager->GetSysString(2070).data(), GetCurrentRectWithXOffset(15, 90), false, false, sPanel);
+			defaultStrings.emplace_back(gSettings.stDpiScale, 2070);
+			gSettings.ebDpiScale = env->addEditBox(WStr(gGameConfig->dpi_scale * 100), GetCurrentRectWithXOffset(95, 150), true, sPanel, EDITBOX_NUMERIC);
+			env->addStaticText(L"%", GetCurrentRectWithXOffset(155, 170), false, false, sPanel);
+			gSettings.ebDpiScale->setTextAlignment(irr::gui::EGUIA_CENTER, irr::gui::EGUIA_CENTER);
+			gSettings.btnRestart = env->addButton(GetCurrentRectWithXOffset(175, 320), sPanel, BUTTON_APPLY_RESTART, gDataManager->GetSysString(2071).data());
+			defaultStrings.emplace_back(gSettings.btnRestart, 2071);
+			IncrementXorY();
+		}
+#ifdef UPDATE_URL
+		gSettings.chkUpdates = env->addCheckBox(gGameConfig->noClientUpdates, Scale(0, 0, 10, 10), sPanel, -1, gDataManager->GetSysString(1466).data());
+		defaultStrings.emplace_back(gSettings.chkUpdates, 1466);
+		if(gSettings.chkUpdates) gSettings.chkUpdates->setVisible(false);
+#endif
+		gSettings.chkShowConsole = env->addCheckBox(gGameConfig->showConsole, Scale(0, 0, 10, 10), sPanel, -1, gDataManager->GetSysString(2072).data());
+		defaultStrings.emplace_back(gSettings.chkShowConsole, 2072);
+#if !EDOPRO_WINDOWS
+		gSettings.chkShowConsole->setChecked(false);
+		gSettings.chkShowConsole->setEnabled(false);
+#endif
+		{
+			gSettings.stCoreLogOutput = env->addStaticText(gDataManager->GetSysString(1998).data(), Scale(0, 0, 10, 10), false, true, sPanel);
+			defaultStrings.emplace_back(gSettings.stCoreLogOutput, 1998);
+			gSettings.cbCoreLogOutput = AddComboBox(env, Scale(0, 0, 10, 10), sPanel, COMBOBOX_CORE_LOG_OUTPUT);
+			ReloadCBCoreLogOutput();
+			gSettings.stCoreLogOutput->setVisible(false);
+			gSettings.cbCoreLogOutput->setVisible(false);
+		}
+		{
+			gSettings.stMaxImagesPerFrame = env->addStaticText(gDataManager->GetSysString(2097).data(), GetCurrentRectWithXOffset(15, 270), false, true, sPanel);
+			defaultStrings.emplace_back(gSettings.stMaxImagesPerFrame, 2097);
+			gSettings.ebMaxImagesPerFrame = env->addEditBox(WStr(gGameConfig->maxImagesPerFrame), GetCurrentRectWithXOffset(275, 320), true, sPanel, EDITBOX_NUMERIC);
+			IncrementXorY();
+		}
+		{
+			gSettings.stImageLoadThreads = env->addStaticText(gDataManager->GetSysString(2098).data(), Scale(0, 0, 10, 10), false, true, sPanel);
+			defaultStrings.emplace_back(gSettings.stImageLoadThreads, 2098);
+			gSettings.ebImageLoadThreads = env->addEditBox(WStr(gGameConfig->imageLoadThreads), Scale(0, 0, 10, 10), true, sPanel, EDITBOX_NUMERIC);
+			gSettings.stImageLoadThreads->setVisible(false);
+			gSettings.ebImageLoadThreads->setVisible(false);
+		}
+		{
+			gSettings.stImageDownloadThreads = env->addStaticText(gDataManager->GetSysString(2099).data(), GetCurrentRectWithXOffset(15, 270), false, true, sPanel);
+			defaultStrings.emplace_back(gSettings.stImageDownloadThreads, 2099);
+			gSettings.ebImageDownloadThreads = env->addEditBox(WStr(gGameConfig->imageDownloadThreads), GetCurrentRectWithXOffset(275, 320), true, sPanel, EDITBOX_NUMERIC);
+			IncrementXorY();
+		}
+#ifdef DISCORD_APP_ID
+		gSettings.chkDiscordIntegration = env->addCheckBox(gGameConfig->discordIntegration, Scale(0, 0, 10, 10), sPanel, CHECKBOX_DISCORD_INTEGRATION, gDataManager->GetSysString(2078).data());
+		defaultStrings.emplace_back(gSettings.chkDiscordIntegration, 2078);
+		gSettings.chkDiscordIntegration->setEnabled(discord.IsInitialized());
+		if(gSettings.chkDiscordIntegration) gSettings.chkDiscordIntegration->setVisible(false);
+#endif
+		gSettings.chkLogDownloadErrors = env->addCheckBox(gGameConfig->logDownloadErrors, Scale(0, 0, 10, 10), sPanel, CHECKBOX_LOG_DOWNLOAD_ERRORS, gDataManager->GetSysString(12100).data());
+		defaultStrings.emplace_back(gSettings.chkLogDownloadErrors, 12100);
+		if(gSettings.chkHideSetname) gSettings.chkHideSetname->setVisible(false);
+		if(gSettings.chkHidePasscodeScope) gSettings.chkHidePasscodeScope->setVisible(false);
+		if(gSettings.chkFilterBot) gSettings.chkFilterBot->setVisible(false);
+		if(gSettings.btnReloadSkin) gSettings.btnReloadSkin->setVisible(false);
+		if(gSettings.chkHideHandsInReplays) gSettings.chkHideHandsInReplays->setVisible(false);
+		if(gSettings.chkConfirmDeckClear) gSettings.chkConfirmDeckClear->setVisible(false);
+		if(gSettings.chkIgnoreDeckContents) gSettings.chkIgnoreDeckContents->setVisible(false);
+		if(gSettings.chkAddCardNamesInDeckList) gSettings.chkAddCardNamesInDeckList->setVisible(false);
+		if(gSettings.chkFullscreen) gSettings.chkFullscreen->setVisible(false);
+		if(gSettings.chkShowConsole) gSettings.chkShowConsole->setVisible(false);
+		if(gSettings.chkLogDownloadErrors) gSettings.chkLogDownloadErrors->setVisible(false);
+#if EDOPRO_MACOS && (IRRLICHT_VERSION_MAJOR==1 && IRRLICHT_VERSION_MINOR==9)
+		gSettings.chkIntegratedGPU = env->addCheckBox(gGameConfig->useIntegratedGpu, GetNextRect(), sPanel, -1, gDataManager->GetSysString(12101).data());
+		defaultStrings.emplace_back(gSettings.chkIntegratedGPU, 12101);
+#endif
+#if EDOPRO_ANDROID
+		gSettings.chkNativeKeyboard = env->addCheckBox(gGameConfig->native_keyboard, GetNextRect(), sPanel, CHECKBOX_NATIVE_KEYBOARD, gDataManager->GetSysString(12102).data());
+		defaultStrings.emplace_back(gSettings.chkNativeKeyboard, 12102);
+		gSettings.chkNativeMouse = env->addCheckBox(gGameConfig->native_mouse, GetNextRect(), sPanel, CHECKBOX_NATIVE_MOUSE, gDataManager->GetSysString(12103).data());
+		defaultStrings.emplace_back(gSettings.chkNativeMouse, 12103);
+#endif
+	}
+}
+#undef WStr
+static inline irr::core::matrix4 BuildProjectionMatrix(irr::f32 left, irr::f32 right, irr::f32 ratio = 1.f) {
+	irr::core::matrix4 mProjection;
+	mProjection.buildProjectionMatrixPerspectiveLH((right - left) * ratio, CAMERA_TOP - CAMERA_BOTTOM, 1.0f, 100.0f);
+	mProjection[8] = (CAMERA_LEFT + CAMERA_RIGHT) / (CAMERA_LEFT - CAMERA_RIGHT);
+	mProjection[9] = (CAMERA_TOP + CAMERA_BOTTOM) / (CAMERA_BOTTOM - CAMERA_TOP);
+	return mProjection;
+}
+
+irr::core::vector3df getTarget() {
+	return { FIELD_X, 0.f, 0.f };
+}
+irr::core::vector3df getPosition() {
+	if(gGameConfig->topdown_view)
+		return { FIELD_X, 0.f, FIELD_Z * 1.4f };
+	return { FIELD_X, FIELD_Y, FIELD_Z };
+}
+irr::core::vector3df getUpVector() {
+	if(gGameConfig->topdown_view)
+		return { 0.f, -1.f, 0.f };
+	return { 0.f, 0.f, 1.f };
+}
+
+static const auto defaultProjection = BuildProjectionMatrix(CAMERA_LEFT, CAMERA_RIGHT);
+
+bool Game::MainLoop() {
+	irr::core::matrix4 mProjection;
+	camera = smgr->addCameraSceneNode(0);
+	auto UpdateAspectRatio = [this]() {
+		if(!gGameConfig->keep_aspect_ratio) {
+			camera->setProjectionMatrix(defaultProjection);
+			return;
+		}
+		const float ratio = ((float)window_size.Width / (float)window_size.Height);
+		camera->setProjectionMatrix(BuildProjectionMatrix(CAMERA_BOTTOM, CAMERA_TOP, ratio));
+	};
+	auto UpdateCameraPosition = [this] {
+		camera->setPosition(getPosition());
+		camera->setUpVector(getUpVector());
+		if(dInfo.isInDuel)
+			dField.RefreshAllCards();
+	};
+	UpdateAspectRatio();
+
+	current_topdown = gGameConfig->topdown_view;
+	current_keep_aspect_ratio = gGameConfig->keep_aspect_ratio;
+
+	camera->setTarget(irr::core::vector3df(FIELD_X, 0, 0));
+	UpdateCameraPosition();
+
+	smgr->setAmbientLight(irr::video::SColorf(1.0f, 1.0f, 1.0f));
+	float atkframe = 0.1f;
+#if EDOPRO_LINUX
+	bool last_resize = false;
+	irr::core::dimension2d<irr::u32> prev_window_size;
+#endif
+	const irr::ITimer* timer = device->getTimer();
+	uint32_t cur_time = 0;
+	uint32_t prev_time = timer->getRealTime();
+	float frame_counter = 0.0f;
+	int fps = 0;
+	bool was_connected = false;
+	bool update_prompted = false;
+	bool update_checked = false;
+	if(!driver->queryFeature(irr::video::EVDF_TEXTURE_NPOT)) {
+		auto SetClamp = [](irr::video::SMaterialLayer layer[irr::video::MATERIAL_MAX_TEXTURES]) {
+			layer[0].TextureWrapU = irr::video::ETC_CLAMP_TO_EDGE;
+			layer[0].TextureWrapV = irr::video::ETC_CLAMP_TO_EDGE;
+		};
+		SetClamp(matManager.mCard.TextureLayer);
+		SetClamp(matManager.mTexture.TextureLayer);
+		SetClamp(matManager.mBackLine.TextureLayer);
+		SetClamp(matManager.mSelField.TextureLayer);
+		SetClamp(matManager.mLinkedField.TextureLayer);
+		SetClamp(matManager.mMutualLinkedField.TextureLayer);
+		SetClamp(matManager.mOutLine.TextureLayer);
+		SetClamp(matManager.mTRTexture.TextureLayer);
+		SetClamp(matManager.mATK.TextureLayer);
+		SetClamp(matManager.mCard.TextureLayer);
+	}
+	if (gGameConfig->fullscreen) {
+		// Synchronize actual fullscreen state with config struct
+		bool currentlyFullscreen = false;
+		GUIUtils::ToggleFullscreen(device, currentlyFullscreen);
+	}
+	while(!restart && device->run()) {
+		DispatchQueue();
+		if(should_reload_skin) {
+			should_reload_skin = false;
+			if(Utils::ToPathString(gSettings.cbCurrentSkin->getItem(gSettings.cbCurrentSkin->getSelected())) != gGameConfig->skin) {
+				gGameConfig->skin = Utils::ToPathString(gSettings.cbCurrentSkin->getItem(gSettings.cbCurrentSkin->getSelected()));
+				ApplySkin(gGameConfig->skin);
+			} else {
+				ApplySkin(EPRO_TEXT(""), true);
+			}
+		}
+		ParseGithubRepositories(gRepoManager->GetReadyRepos());
+		if(ServerLobby::HasRefreshedRooms())
+			ServerLobby::FillOnlineRooms();
+#ifdef YGOPRO_BUILD_DLL
+		if(!dInfo.isStarted) {
+			LoadCoreFromRepos();
+		}
+#endif //YGOPRO_BUILD_DLL
+		for(auto& repo : gRepoManager->GetRepoStatus()) {
+			repoInfoGui[repo.first].progress1->setProgress(repo.second);
+			repoInfoGui[repo.first].progress2->setProgress(repo.second);
+		}
+		gSoundManager->Tick();
+		fps++;
+		auto now = timer->getRealTime();
+		delta_time = now - prev_time;
+		prev_time = now;
+		cur_time += delta_time;
+		gJWrapper->ProcessEvents();
+		ProcessPendingLoginResult();
+		ProcessPendingLobbyStats();
+		{
+			static auto lastLobbyPoll = std::chrono::steady_clock::now();
+			static bool wasMainMenuVisible = false;
+			bool menuVis = (wMainMenu && wMainMenu->isVisible());
+			auto now = std::chrono::steady_clock::now();
+			if(menuVis && (!wasMainMenuVisible || std::chrono::duration_cast<std::chrono::seconds>(now - lastLobbyPoll).count() >= 15)) {
+				lastLobbyPoll = now;
+				FetchLobbyStatsAsync();
+			}
+			wasMainMenuVisible = menuVis;
+			if(menuVis && lobbyBannerTextures.size() > 1 && std::chrono::duration_cast<std::chrono::seconds>(now - lastLobbyBannerSwitch).count() >= 7) {
+				SetLobbyBannerIndex(lobbyBannerIndex + 1);
+			}
+			static auto lastHeartbeat = std::chrono::steady_clock::now();
+			if(isLoggedIn && !sessionToken.empty() && std::chrono::duration_cast<std::chrono::seconds>(now - lastHeartbeat).count() >= 15) {
+				lastHeartbeat = now;
+				std::string hbTok = sessionToken;
+				epro::thread([hbTok]() { CallSessionApi("/api/auth/heartbeat", hbTok, "{}"); }).detach();
+			}
+		}
+		if(!dInfo.isInDuel && pendingDuelReward.valid) {
+			ShowDuelRewardWindow();
+			pendingDuelReward.valid = false;
+		}
+		if(wStoreCards && wStoreCards->isVisible()) {
+			for(int i = 0; i < 14; ++i) {
+				if(storeCardPendingArt[i] > 0 && imgCardCardArts[i]) {
+					auto cTex = imageManager.GetTextureCard(storeCardPendingArt[i], ART, false, true);
+					if(cTex && cTex != imageManager.tCover[0] && cTex != imageManager.tUnknown) {
+						imgCardCardArts[i]->setImage(cTex);
+						storeCardPendingArt[i] = 0;
+					}
+				}
+			}
+		}
+		if(wStorePacks && wStorePacks->isVisible()) {
+			for(int i = 0; i < 12; ++i) {
+				if(storePackPendingArt[i] > 0 && imgPackCardArts[i]) {
+					auto cTex = imageManager.GetTextureCard(storePackPendingArt[i], ART, false, true);
+					if(cTex && cTex != imageManager.tCover[0] && cTex != imageManager.tUnknown) {
+						imgPackCardArts[i]->setImage(cTex);
+						storePackPendingArt[i] = 0;
+					}
+				}
+			}
+		}
+		if(wStorePacks && wStorePacks->isVisible() && wPackPoolOverlay && wPackPoolOverlay->isVisible()) {
+			for(int i = 0; i < 12; ++i) {
+				if(packPoolPendingArt[i] > 0 && imgPackPoolArts[i]) {
+					auto cTex = imageManager.GetTextureCard(packPoolPendingArt[i], ART, false, true);
+					if(cTex && cTex != imageManager.tCover[0] && cTex != imageManager.tUnknown) {
+						imgPackPoolArts[i]->setImage(cTex);
+						packPoolPendingArt[i] = 0;
+					}
+				}
+			}
+		}
+		if(wStorePacks && wStorePacks->isVisible() && wPackRevealOverlay && wPackRevealOverlay->isVisible()) {
+			for(int i = 0; i < 3; ++i) {
+				if(packRevealPendingArt[i] > 0 && imgPackRevealArts[i]) {
+					auto cTex = imageManager.GetTextureCard(packRevealPendingArt[i], ART, false, true);
+					if(cTex && cTex != imageManager.tCover[0] && cTex != imageManager.tUnknown) {
+						imgPackRevealArts[i]->setImage(cTex);
+						packRevealPendingArt[i] = 0;
+					}
+				}
+			}
+		}
+		if(wDuelReward && wDuelReward->isVisible() && activeDuelRewardCardCode > 0 && imgDuelRewardCard) {
+			auto cTex = imageManager.GetTextureCard(activeDuelRewardCardCode, ART, false, true);
+			if(cTex && cTex != imageManager.tCover[0] && cTex != imageManager.tUnknown) {
+				imgDuelRewardCard->setImage(cTex);
+				activeDuelRewardCardCode = 0;
+			}
+		}
+		bool resized = false;
+		auto size = driver->getScreenSize();
+#if EDOPRO_LINUX
+		prev_window_size = std::exchange(window_size, size);
+		if(prev_window_size != window_size && !last_resize && prev_window_size.Width != 0 && prev_window_size.Height != 0) {
+			last_resize = true;
+		} else if((prev_window_size == window_size && last_resize) || (prev_window_size.Width == 0 && prev_window_size.Height == 0)) {
+			last_resize = false;
+#else
+		if(window_size != size) {
+#endif
+			resized = true;
+			window_size = size;
+			window_scale.X = (window_size.Width / 1024.0) / gGameConfig->dpi_scale;
+			window_scale.Y = (window_size.Height / 640.0) / gGameConfig->dpi_scale;
+			cardimagetextureloading = false;
+			UpdateAspectRatio();
+			should_refresh_hands = true;
+			OnResize();
+		}
+#ifdef YGOPRO_BUILD_DLL
+		if(coreJustLoaded) {
+			if(stMessage->getText() == gDataManager->GetSysString(1430))
+				HideElement(wMessage);
+			RefreshUICoreVersion();
+			env->setFocus(stACMessage);
+			stACMessage->setText(epro::format(gDataManager->GetSysString(1431), corename).data());
+			PopupElement(wACMessage, 30);
+			coreJustLoaded = false;
+		}
+#endif //YGOPRO_BUILD_DLL
+		frame_counter += (float)delta_time * 60.0f/1000.0f;
+		float remainder;
+		frame_counter = std::modf(frame_counter, &remainder);
+		delta_frames = std::round(remainder);
+		for(uint32_t i = 0; i < delta_frames; i++){
+			linePatternD3D = (linePatternD3D + 1) % 30;
+			linePatternGL = (linePatternGL << 1) | (linePatternGL >> 15);
+		}
+		atkframe += 0.1f * (float)delta_time * 60.0f / 1000.0f;
+		atkdy = (float)sin(atkframe);
+		driver->beginScene(true, true, irr::video::SColor(0, 0, 0, 0));
+		gMutex.lock();
+		ProcessPendingHostPrepTextures();
+		auto isEcosystemVisible = [&]() -> bool {
+			return (wMainMenu && wMainMenu->isVisible()) || (wStoreMenu && wStoreMenu->isVisible()) ||
+				(wStoreDonations && wStoreDonations->isVisible()) ||
+				(wStoreAvatars && wStoreAvatars->isVisible()) || (wStoreBoosters && wStoreBoosters->isVisible()) ||
+				(wStoreVip && wStoreVip->isVisible()) || (wStoreCards && wStoreCards->isVisible()) ||
+				(wStorePacks && wStorePacks->isVisible()) || (wPlayerProfile && wPlayerProfile->isVisible()) ||
+				(wProfileInfo && wProfileInfo->isVisible()) || (wProfileMedals && wProfileMedals->isVisible()) ||
+				(wProfileAvatars && wProfileAvatars->isVisible()) || (wEventsHub && wEventsHub->isVisible()) ||
+				(wEventsMenu && wEventsMenu->isVisible()) || (wOrbsEvent && wOrbsEvent->isVisible()) || (wClansMenu && wClansMenu->isVisible()) ||
+				(wClanDetail && wClanDetail->isVisible()) ||
+				(wMailbox && wMailbox->isVisible()) ||
+				(wRankingMenu && wRankingMenu->isVisible()) ||
+				(wReplay && wReplay->isVisible()) ||
+				(wAdventureMode && wAdventureMode->isVisible()) ||
+				(wRoomListPlaceholder && wRoomListPlaceholder->isVisible());
+		};
+		{
+			bool shouldShowNav = !dInfo.isInDuel && !is_building && isEcosystemVisible();
+			if(wTopNavBar && wTopNavBar->isVisible() != shouldShowNav)
+				ShowTopNavBar(shouldShowNav);
+		}
+		if(dInfo.isInDuel) {
+			if(dInfo.isReplay)
+				discord.UpdatePresence(DiscordWrapper::REPLAY);
+			else if(dInfo.isHandTest)
+				discord.UpdatePresence(DiscordWrapper::HAND_TEST);
+			else if(dInfo.isSingleMode)
+				discord.UpdatePresence(DiscordWrapper::PUZZLE);
+			else {
+				if(dInfo.isStarted)
+					discord.UpdatePresence(DiscordWrapper::DUEL_STARTED);
+				else
+					discord.UpdatePresence(DiscordWrapper::DUEL);
+			}
+			if (showcardcode == 1 || showcardcode == 3)
+				gSoundManager->PlayBGM(SoundManager::BGM::WIN, gGameConfig->loopMusic);
+			else if (showcardcode == 2)
+				gSoundManager->PlayBGM(SoundManager::BGM::LOSE, gGameConfig->loopMusic);
+			else if (dInfo.lp[0] > 0 && dInfo.lp[0] <= dInfo.lp[1] / 2)
+				gSoundManager->PlayBGM(SoundManager::BGM::DISADVANTAGE, gGameConfig->loopMusic);
+			else if (dInfo.lp[0] > 0 && dInfo.lp[0] >= dInfo.lp[1] * 2)
+				gSoundManager->PlayBGM(SoundManager::BGM::ADVANTAGE, gGameConfig->loopMusic);
+			else
+				gSoundManager->PlayBGM(SoundManager::BGM::DUEL, gGameConfig->loopMusic);
+			EnableMaterial2D(true);
+			if(current_topdown)
+				DrawBackImage(imageManager.tBackGround_duel_topdown, resized);
+			else
+				DrawBackImage(imageManager.tBackGround, resized);
+			DrawBackGround();
+			DrawCards();
+			DrawMisc();
+			smgr->drawAll();
+			driver->setMaterial(irr::video::IdentityMaterial);
+			ClearZBuffer(driver);//Without this, "animations" are drawn behind everything
+			EnableMaterial2D(false);
+		} else if(is_building) {
+			if(is_siding)
+				discord.UpdatePresence(DiscordWrapper::DECK_SIDING);
+			else
+				discord.UpdatePresence(DiscordWrapper::DECK);
+			gSoundManager->PlayBGM(SoundManager::BGM::DECK, gGameConfig->loopMusic);
+			DrawBackImage(imageManager.tBackGround_deck, resized);
+			EnableMaterial2D(true);
+			DrawDeckBd();
+			EnableMaterial2D(false);
+		} else {
+			if(dInfo.isInLobby)
+				discord.UpdatePresence(DiscordWrapper::IN_LOBBY);
+			else
+				discord.UpdatePresence(DiscordWrapper::MENU);
+			gSoundManager->PlayBGM(SoundManager::BGM::MENU, gGameConfig->loopMusic);
+			if((wHostPrepare && wHostPrepare->isVisible()) || (wLanWindow && wLanWindow->isVisible()) || (wCreateHost && wCreateHost->isVisible()) || (wRoomListPlaceholder && wRoomListPlaceholder->isVisible())) {
+				static irr::video::ITexture* tRoomBg = nullptr;
+				if(!tRoomBg && driver)
+					tRoomBg = driver->getTexture("textures/bg_duel.jpg");
+				DrawBackImage(tRoomBg ? tRoomBg : imageManager.tBackGround, resized);
+			} else if(isEcosystemVisible()) {
+				auto isProfileSectionVisible = [&]() -> bool {
+					return (wPlayerProfile && wPlayerProfile->isVisible()) ||
+						(wStoreMenu && wStoreMenu->isVisible()) ||
+						(wStoreDonations && wStoreDonations->isVisible()) ||
+						(wStoreAvatars && wStoreAvatars->isVisible()) ||
+						(wStoreBoosters && wStoreBoosters->isVisible()) ||
+						(wStoreVip && wStoreVip->isVisible()) ||
+						(wStoreCards && wStoreCards->isVisible()) ||
+						(wStorePacks && wStorePacks->isVisible()) ||
+						(wProfileInfo && wProfileInfo->isVisible()) ||
+						(wMailbox && wMailbox->isVisible()) ||
+				(wRankingMenu && wRankingMenu->isVisible()) ||
+						(wProfileMedals && wProfileMedals->isVisible()) ||
+						(wProfileAvatars && wProfileAvatars->isVisible()) ||
+						(wEventsHub && wEventsHub->isVisible()) ||
+						(wEventsMenu && wEventsMenu->isVisible()) ||
+						(wOrbsEvent && wOrbsEvent->isVisible()) ||
+						(wClansMenu && wClansMenu->isVisible()) ||
+						(wClanDetail && wClanDetail->isVisible()) ||
+						(wReplay && wReplay->isVisible()) ||
+						(wAdventureMode && wAdventureMode->isVisible());
+				};
+				static irr::video::ITexture* tLobbyCircuits = nullptr;
+				if(!tLobbyCircuits && driver) tLobbyCircuits = driver->getTexture("textures/bg_lobby_circuits.jpg");
+				if(wMainMenu && wMainMenu->isVisible() && tLobbyCircuits) {
+					DrawBackImage(tLobbyCircuits, resized);
+				} else if(isProfileSectionVisible() && tBgInterfaces) {
+					DrawBackImage(tBgInterfaces, resized);
+				} else {
+					// Fondo degradado oscuro estilo web para Lobby, Perfil, Tienda, Buzon, Medallas, Eventos y Clanes
+					const irr::core::recti fullRect(0, 0, (irr::s32)window_size.Width, (irr::s32)window_size.Height);
+					driver->draw2DRectangle(
+						fullRect,
+						irr::video::SColor(255, 6, 9, 19),
+						irr::video::SColor(255, 11, 22, 46),
+						irr::video::SColor(255, 4, 7, 15),
+						irr::video::SColor(255, 8, 14, 30)
+					);
+				}
+			} else {
+				DrawBackImage(imageManager.tBackGround_menu, resized);
+			}
+		}
+		if(current_topdown != gGameConfig->topdown_view || current_keep_aspect_ratio != gGameConfig->keep_aspect_ratio) {
+			if(std::exchange(gGameConfig->topdown_view, current_topdown) != gGameConfig->topdown_view)
+				UpdateCameraPosition();
+			if(std::exchange(gGameConfig->keep_aspect_ratio, current_keep_aspect_ratio) != gGameConfig->keep_aspect_ratio) {
+				UpdateAspectRatio();
+				ResizePhaseButtons();
+				should_refresh_hands = true;
+			}
+		} else if(should_refresh_hands && dInfo.isInDuel) {
+			should_refresh_hands = false;
+			dField.RefreshHandHitboxes();
+		}
+#if !EDOPRO_ANDROID
+		// text width is actual size, other pixels are relative to the assumed 1024x640
+		// so we recompensate for the scale factor and window resizing
+		int fpsCounterWidth = fpsCounter->getTextWidth() / (dpi_scale * window_scale.X);
+#else
+		int fpsCounterWidth = fpsCounter->getTextWidth() / (dpi_scale * window_scale.X) + 20; // corner may be curved
+#endif
+		if (is_building || is_siding) {
+			fpsCounter->setRelativePosition(Resize(205, CARD_IMG_HEIGHT + 1, 300, CARD_IMG_HEIGHT + 21));
+		} else if (wChat->isVisible()) { // Move it above the chat box
+			fpsCounter->setRelativePosition(Resize(1020 - fpsCounterWidth, 595, 1020, 615));
+		} else { // bottom right of window with a little padding
+			fpsCounter->setRelativePosition(Resize(1024 - fpsCounterWidth, 620, 1024, 640));
+		}
+		if(!wMainMenu || !wMainMenu->isVisible()) {
+			wBtnSettings->setVisible(false);
+		}
+		if(wAdventureMode && wAdventureMode->isVisible()) {
+			mTopMenu->setVisible(false);
+		}
+		if(dInfo.isInDuel && wTopNavBar) {
+			wTopNavBar->setVisible(false);
+		}
+		EnableMaterial2D(true);
+		if(dInfo.isInDuel) {
+			if(wFTSelect && wFTSelect->isVisible()) {
+				driver->draw2DRectangle(irr::video::SColor(255, 11, 15, 25), wFTSelect->getAbsolutePosition());
+			}
+			if(wPosSelect && wPosSelect->isVisible()) {
+				driver->draw2DRectangle(irr::video::SColor(255, 11, 15, 25), wQuery->getAbsolutePosition());
+			}
+			if(wOptions && wOptions->isVisible()) {
+				driver->draw2DRectangle(irr::video::SColor(255, 11, 15, 25), wOptions->getAbsolutePosition());
+			}
+			if(wCardSelect && wCardSelect->isVisible()) {
+				driver->draw2DRectangle(irr::video::SColor(255, 11, 15, 25), wCardSelect->getAbsolutePosition());
+			}
+			if(wCardDisplay && wCardDisplay->isVisible()) {
+				driver->draw2DRectangle(irr::video::SColor(255, 11, 15, 25), wCardDisplay->getAbsolutePosition());
+			}
+		}
+		if(wMyAvaHelpModal && wMyAvaHelpModal->isVisible()) {
+			driver->draw2DRectangle(irr::video::SColor(255, 11, 15, 25), wMyAvaHelpModal->getAbsolutePosition());
+		}
+		if(wConfirmPurchase && wConfirmPurchase->isVisible()) {
+			driver->draw2DRectangle(irr::video::SColor(255, 11, 15, 25), wConfirmPurchase->getAbsolutePosition());
+		}
+		if(gSettings.window && gSettings.window->isVisible()) {
+			driver->draw2DRectangle(irr::video::SColor(255, 11, 15, 25), gSettings.window->getAbsolutePosition());
+		}
+		DrawGUI();
+		DrawSpec();
+		auto isDescendant = [](irr::gui::IGUIElement* el, irr::gui::IGUIElement* root) {
+			if(!el || !root) return false;
+			if(el == root) return true;
+			irr::gui::IGUIElement* p = el->getParent();
+			while(p) {
+				if(p == root) return true;
+				p = p->getParent();
+			}
+			return false;
+		};
+
+		irr::gui::IGUIElement* activeModals[] = {
+			wCardSelect, wCardDisplay, wQuery, wOptions, wPosSelect, wFTSelect,
+			wMyAvaHelpModal, wAvatarPreviewOverlay, wPackRevealOverlay, wPackPoolOverlay,
+			wConfirmPurchase, gSettings.window, wMessage, wACMessage, wFileSave, wLobbyLogsModal, wCmdMenu
+		};
+
+		auto drawNeon = [&](irr::gui::IGUIElement* el, irr::video::SColor col) {
+			if(el && el->isVisible()) {
+				irr::gui::IGUIElement* p = el->getParent();
+				bool parentVis = true;
+				while(p) {
+					if(!p->isVisible()) { parentVis = false; break; }
+					p = p->getParent();
+				}
+				if(parentVis) {
+					for(auto* m : activeModals) {
+						if(m && m->isVisible() && !isDescendant(el, m)) {
+							if(m->getAbsolutePosition().isRectCollided(el->getAbsolutePosition())) {
+								return;
+							}
+						}
+					}
+					driver->draw2DRectangleOutline(el->getAbsolutePosition(), col);
+				}
+			}
+		};
+		if(!dInfo.isInDuel && wLobbyLogsModal && wLobbyLogsModal->isVisible()) {
+			auto rw = wLobbyLogsModal->getAbsolutePosition();
+			const irr::s32 W = window_size.Width;
+			const irr::s32 H = window_size.Height;
+			const irr::video::SColor dimCol(225, 4, 6, 14);
+			if(rw.UpperLeftCorner.Y > 0)
+				driver->draw2DRectangle(dimCol, irr::core::recti(0, 0, W, rw.UpperLeftCorner.Y));
+			if(rw.LowerRightCorner.Y < H)
+				driver->draw2DRectangle(dimCol, irr::core::recti(0, rw.LowerRightCorner.Y, W, H));
+			if(rw.UpperLeftCorner.X > 0)
+				driver->draw2DRectangle(dimCol, irr::core::recti(0, rw.UpperLeftCorner.Y, rw.UpperLeftCorner.X, rw.LowerRightCorner.Y));
+			if(rw.LowerRightCorner.X < W)
+				driver->draw2DRectangle(dimCol, irr::core::recti(rw.LowerRightCorner.X, rw.UpperLeftCorner.Y, W, rw.LowerRightCorner.Y));
+			drawNeon(wLobbyLogsModal, irr::video::SColor(240, 56, 189, 248));
+			drawNeon(btnLobbyLogsClose, irr::video::SColor(240, 56, 189, 248));
+		}		if(!dInfo.isInDuel && wDuelReward && wDuelReward->isVisible()) {
+			auto rw = wDuelReward->getAbsolutePosition();
+			const irr::s32 W = window_size.Width;
+			const irr::s32 H = window_size.Height;
+			// Oscurecer profundamente solo el fondo perimétrico (interfaz detrás: Aventura, Salas PvP o Lobby)
+			const irr::video::SColor dimCol(225, 4, 6, 14);
+			if(rw.UpperLeftCorner.Y > 0)
+				driver->draw2DRectangle(dimCol, irr::core::recti(0, 0, W, rw.UpperLeftCorner.Y));
+			if(rw.LowerRightCorner.Y < H)
+				driver->draw2DRectangle(dimCol, irr::core::recti(0, rw.LowerRightCorner.Y, W, H));
+			if(rw.UpperLeftCorner.X > 0)
+				driver->draw2DRectangle(dimCol, irr::core::recti(0, rw.UpperLeftCorner.Y, rw.UpperLeftCorner.X, rw.LowerRightCorner.Y));
+			if(rw.LowerRightCorner.X < W)
+				driver->draw2DRectangle(dimCol, irr::core::recti(rw.LowerRightCorner.X, rw.UpperLeftCorner.Y, W, rw.LowerRightCorner.Y));
+
+			// Bordes neón propios Ani Dimension (estilo unificado para PvP, Ranked y NPCs)
+			drawNeon(wDuelReward, irr::video::SColor(240, 56, 189, 248));
+			drawNeon(stDuelRewardHeader, irr::video::SColor(240, 251, 191, 36));
+			drawNeon(stDuelRewardTable, irr::video::SColor(200, 56, 189, 248));
+			drawNeon(stDuelRewardTotal, irr::video::SColor(240, 52, 211, 153));
+			drawNeon(stDuelRewardEventBox, irr::video::SColor(220, 251, 191, 36));
+			drawNeon(stDuelRewardCardInfo, irr::video::SColor(200, 56, 189, 248));
+			drawNeon(stDuelRewardLuck, irr::video::SColor(200, 56, 189, 248));
+			if(imgDuelRewardCard && imgDuelRewardCard->isVisible()) {
+				drawNeon(imgDuelRewardCard, irr::video::SColor(180, 56, 189, 248));
+			}
+			if(btnDuelRewardSaveReplay && btnDuelRewardSaveReplay->isVisible()) {
+				drawNeon(btnDuelRewardSaveReplay, irr::video::SColor(200, 148, 163, 184));
+			}
+			if(btnDuelRewardAccept && btnDuelRewardAccept->isVisible()) {
+				drawNeon(btnDuelRewardAccept, irr::video::SColor(240, 56, 189, 248));
+			}
+		}
+		if(!dInfo.isInDuel && !is_building && isEcosystemVisible() && !(wHand && wHand->isVisible()) && !(wFTSelect && wFTSelect->isVisible())) {
+			if(wMainMenu && wMainMenu->isVisible()) {
+				drawNeon(wLobbyAvatarPanel, irr::video::SColor(210, 56, 189, 248));
+				drawNeon(stLobbyPlayerName, irr::video::SColor(220, 56, 189, 248));
+				drawNeon(stLobbyPlayerLevel, irr::video::SColor(220, 251, 191, 36));
+				drawNeon(wLobbyBannerPanel, irr::video::SColor(210, 251, 191, 36));
+				drawNeon(wLobbyPlayerCard, irr::video::SColor(180, 56, 189, 248));
+				drawNeon(wLobbyBonusCard, irr::video::SColor(180, 56, 189, 248));
+				drawNeon(wLobbyTop3Card, irr::video::SColor(180, 192, 132, 252));
+				drawNeon(wLobbyEventCard, irr::video::SColor(180, 251, 191, 36));
+				drawNeon(wLobbyActivityCard, irr::video::SColor(180, 52, 211, 153));
+
+				drawNeon(btnLobbyTutorials, irr::video::SColor(200, 192, 132, 252));
+				drawNeon(btnLobbySettings, irr::video::SColor(200, 56, 189, 248));
+				drawNeon(btnLobbyLogs, irr::video::SColor(200, 52, 211, 153));
+				drawNeon(btnLobbyReplays, irr::video::SColor(200, 56, 189, 248));
+				drawNeon(btnLobbyStore, irr::video::SColor(200, 52, 211, 153));
+				drawNeon(btnLobbyEvents, irr::video::SColor(200, 251, 191, 36));
+				drawNeon(btnLobbyDeck, irr::video::SColor(200, 56, 189, 248));
+				drawNeon(btnLobbyQuickDuel, irr::video::SColor(220, 251, 191, 36));
+
+				if(wLobbyPlayerCard && wLobbyPlayerCard->isVisible() && stLobbyExpTrack) {
+					auto tr = stLobbyExpTrack->getAbsolutePosition();
+					double pct = std::max(0.0, std::min(100.0, lobbyPlayerExpPct));
+					int fillW = (int)((double)tr.getWidth() * pct / 100.0);
+					if(fillW > 0) {
+						irr::core::recti fillR(tr.UpperLeftCorner.X, tr.UpperLeftCorner.Y, tr.UpperLeftCorner.X + fillW, tr.LowerRightCorner.Y);
+						driver->draw2DRectangle(irr::video::SColor(255, 56, 189, 248), fillR);
+					}
+				}
+			}
+			if(wPlayerProfile && wPlayerProfile->isVisible()) {
+				const irr::video::SColor hubBorder[7] = {
+					irr::video::SColor(150, 52, 211, 153), irr::video::SColor(150, 56, 189, 248),
+					irr::video::SColor(150, 251, 191, 36), irr::video::SColor(150, 251, 191, 36),
+					irr::video::SColor(150, 56, 189, 248), irr::video::SColor(150, 52, 211, 153),
+					irr::video::SColor(150, 56, 189, 248)
+				};
+				for(int hi = 0; hi < 7; ++hi) {
+					drawNeon(wProfileHubCards[hi], hubBorder[hi]);
+					drawNeon(btnProfileHubActions[hi], irr::video::SColor(140, 56, 189, 248));
+				}
+				drawNeon(btnProfileBack, irr::video::SColor(160, 148, 163, 184));
+			}
+			// Neon borders for dedicated Store, Profile sub-screens, Events, Clans, Mailbox & Confirm
+			const irr::video::SColor cCyan(150, 56, 189, 248);
+			const irr::video::SColor cGold(150, 251, 191, 36);
+			const irr::video::SColor cPurp(150, 192, 132, 252);
+			const irr::video::SColor cEmer(150, 52, 211, 153);
+			const bool modalBlockingNeon = (wConfirmPurchase && wConfirmPurchase->isVisible()) || (wMyAvaHelpModal && wMyAvaHelpModal->isVisible());
+			if(!modalBlockingNeon) {
+			if(wStoreMenu && wStoreMenu->isVisible()) {
+				const irr::video::SColor stBorder[6] = {
+					cCyan, cPurp, cGold, cGold, cPurp, cEmer
+				};
+				for(int si = 0; si < 6; ++si) {
+					bool show = (storeHubPage == 0 && si < 5) || (storeHubPage == 1 && si == 5);
+					if(show) {
+						drawNeon(wStoreHubCards[si], stBorder[si]);
+						drawNeon(btnStoreHubActions[si], irr::video::SColor(140, 56, 189, 248));
+					}
+				}
+				drawNeon(btnStoreBack, irr::video::SColor(160, 148, 163, 184));
+				drawNeon(btnStoreHubHelp, cCyan);
+			}
+			if(wStoreDonations && wStoreDonations->isVisible()) {
+				for(int di = 0; di < 5; ++di) drawNeon(wDonCards[di], di == 4 ? cGold : cPurp);
+				drawNeon(btnStoreDonBack, irr::video::SColor(160, 148, 163, 184));
+				drawNeon(btnStoreDonHelp, cCyan);
+			}
+			if(wStoreAvatars && wStoreAvatars->isVisible()) {
+				if(wAvatarPreviewOverlay && wAvatarPreviewOverlay->isVisible()) {
+					drawNeon(wAvatarPreviewOverlay, cCyan);
+					drawNeon(btnAvatarPreviewClose, cGold);
+				} else {
+					for(int i = 0; i < 10; ++i) drawNeon(wAvaCards[i], cPurp);
+					drawNeon(btnStoreAvaSearch, cCyan); drawNeon(btnStoreAvaPrev, cCyan); drawNeon(btnStoreAvaNext, cCyan);
+					drawNeon(btnStoreAvaBack, irr::video::SColor(160, 148, 163, 184));
+					drawNeon(btnStoreAvaHelp, cCyan);
+				}
+			}
+			if(wStoreBoosters && wStoreBoosters->isVisible()) {
+				for(int i = 0; i < 10; ++i) drawNeon(wBstCards[i], cCyan);
+				for(int fi = 0; fi < 4; ++fi) drawNeon(btnStoreBstFilt[fi], storeBstFilter == fi ? cGold : cPurp);
+				drawNeon(btnStoreBstPrev, cCyan); drawNeon(btnStoreBstNext, cCyan);
+				drawNeon(btnStoreBstBack, irr::video::SColor(160, 148, 163, 184));
+				drawNeon(btnStoreBstHelp, cCyan);
+			}
+			if(wStoreVip && wStoreVip->isVisible()) {
+				for(int i = 0; i < 6; ++i) {
+					if(wVipCards[i] && wVipCards[i]->isVisible())
+						drawNeon(wVipCards[i], i == 4 ? cEmer : (i == 3 ? cCyan : cGold));
+				}
+				drawNeon(btnStoreVipBack, irr::video::SColor(160, 148, 163, 184));
+				drawNeon(btnStoreVipHelp, cCyan);
+			}
+			if(wStoreCards && wStoreCards->isVisible()) {
+				for(int i = 0; i < 14; ++i) drawNeon(wCardCards[i], cPurp);
+				for(int fi = 0; fi < 3; ++fi) drawNeon(btnStoreCardFilt[fi], storeCardFilter == fi ? cGold : cCyan);
+				drawNeon(btnStoreCardSearch, cCyan); drawNeon(btnStoreCardPrev, cCyan); drawNeon(btnStoreCardNext, cCyan);
+				drawNeon(btnStoreCardBack, irr::video::SColor(160, 148, 163, 184));
+				drawNeon(btnStoreCardHelp, cCyan);
+			}
+			if(wStorePacks && wStorePacks->isVisible()) {
+				if(wPackRevealOverlay && wPackRevealOverlay->isVisible()) {
+					drawNeon(wPackRevealOverlay, cGold);
+					drawNeon(btnPackRevealAccept, cCyan);
+				} else if(wPackPoolOverlay && wPackPoolOverlay->isVisible()) {
+					drawNeon(wPackPoolOverlay, cCyan);
+					for(int i = 0; i < 12; ++i) drawNeon(wPackPoolCards[i], cPurp);
+					drawNeon(btnPackPoolPrev, cCyan); drawNeon(btnPackPoolNext, cCyan); drawNeon(btnPackPoolClose, cGold);
+				} else {
+					for(int i = 0; i < 12; ++i) drawNeon(wPackCards[i], cPurp);
+					drawNeon(btnStorePackSearch, cCyan); drawNeon(btnStorePackPrev, cCyan); drawNeon(btnStorePackNext, cCyan);
+					drawNeon(btnStorePackBack, irr::video::SColor(160, 148, 163, 184));
+					drawNeon(btnStorePackHelp, cCyan);
+				}
+			}
+			if(wProfileInfo && wProfileInfo->isVisible()) {
+				drawNeon(pnlProfInfoLeft, cCyan);
+				drawNeon(pnlProfBonus, cGold);
+				drawNeon(pnlProfAvaBox, cPurp);
+				drawNeon(pnlProfMedBox, cGold);
+				drawNeon(pnlProfClanBox, cCyan);
+				drawNeon(pnlProfVipBox, cPurp);
+				drawNeon(pnlProfDuelsBox, cEmer);
+				drawNeon(btnProfInfoBack, irr::video::SColor(160, 148, 163, 184));
+			}
+			if(wProfileMedals && wProfileMedals->isVisible()) {
+				for(int i = 0; i < 10; ++i) {
+					int pos = medalsPage * 10 + i;
+					if(pos < (int)profileMedals.size()) {
+						const auto& m = profileMedals[pos];
+						drawNeon(wMedalCards[i], m.esDestacada ? cEmer : (m.obtenida ? cGold : irr::video::SColor(110, 71, 85, 105)));
+						if(btnMedalHighlight[i] && btnMedalHighlight[i]->isVisible())
+							drawNeon(btnMedalHighlight[i], cCyan);
+					}
+				}
+				drawNeon(btnProfMedalsBack, irr::video::SColor(160, 148, 163, 184));
+				drawNeon(btnMedalsPrev, cCyan);
+				drawNeon(btnMedalsNext, cCyan);
+			}
+			if(wProfileAvatars && wProfileAvatars->isVisible()) {
+				for(int i = 0; i < 10; ++i) {
+					int pos = myAvaPage * 10 + i;
+					if(pos < (int)profileAvatars.size()) {
+						if(profileAvatars[pos].esActivo) {
+							drawNeon(wMyAvaCards[i], cEmer);
+						} else {
+							drawNeon(wMyAvaCards[i], cPurp);
+						}
+					}
+				}
+				drawNeon(btnProfileAvatarsBack, irr::video::SColor(160, 148, 163, 184));
+				drawNeon(btnMyAvaHelp, cCyan);
+				drawNeon(btnMyAvaPrev, cCyan);
+				drawNeon(btnMyAvaNext, cCyan);
+			}
+			if(wEventsHub && wEventsHub->isVisible()) {
+				drawNeon(wEventsHubCard[0], cEmer);
+				drawNeon(wEventsHubCard[1], cPurp);
+				drawNeon(btnEventsHubBack, irr::video::SColor(160, 148, 163, 184));
+				drawNeon(btnEventsHubHelp, cCyan);
+			}
+			if(wOrbsEvent && wOrbsEvent->isVisible()) {
+				for(int i = 0; i < 9; ++i) drawNeon(wOrbCards[i], i == selectedOrbAttr ? cCyan : cPurp);
+				drawNeon(pnlOrbsRight, cGold);
+				for(int r = 0; r < 5; ++r) drawNeon(btnOrbRarities[r], r == selectedOrbRar ? cGold : cCyan);
+				drawNeon(btnOrbsExchange, cEmer);
+				drawNeon(btnOrbsBack, irr::video::SColor(160, 148, 163, 184));
+				drawNeon(btnOrbsHelp, cCyan);
+			}
+			if(wEventsMenu && wEventsMenu->isVisible()) {
+				drawNeon(pnlEventsLeft, cEmer);
+				drawNeon(pnlEventsRight, cGold);
+				drawNeon(cbEventsSelect, cPurp);
+				drawNeon(btnEventsBack, irr::video::SColor(160, 148, 163, 184));
+				drawNeon(btnEventsMenuHelp, cCyan);
+				drawNeon(btnEventsClaimTop, cEmer);
+				drawNeon(btnEventsExchange, cCyan);
+			}
+			if(wClansMenu && wClansMenu->isVisible()) {
+				drawNeon(pnlClansTable, cCyan);
+				drawNeon(pnlClanCreate, cGold);
+				drawNeon(btnClansHelp, cCyan);
+				drawNeon(btnClanMyClan, cPurp);
+				drawNeon(btnClanCreateOpen, cCyan);
+				drawNeon(btnClansBack, irr::video::SColor(160, 148, 163, 184));
+				drawNeon(btnClanSearch, cCyan);
+				drawNeon(btnClansPrev, cCyan);
+				drawNeon(btnClansNext, cCyan);
+				for(int r = 0; r < 6; ++r) {
+					drawNeon(btnClanRowView[r], cPurp);
+					drawNeon(btnClanRowReq[r], cCyan);
+				}
+			}
+			if(wClanDetail && wClanDetail->isVisible()) {
+				drawNeon(pnlClanSummary, cCyan);
+				if(pnlClanRequestsTable && pnlClanRequestsTable->isVisible()) {
+					drawNeon(pnlClanRequestsTable, cGold);
+					for(int r = 0; r < 4; ++r) {
+						drawNeon(btnClanReqAccept[r], cEmer);
+						drawNeon(btnClanReqReject[r], irr::video::SColor(160, 148, 163, 184));
+					}
+				}
+				drawNeon(pnlClanMembersTable, cPurp);
+				for(int r = 0; r < 6; ++r) drawNeon(btnClanMemKick[r], cGold);
+				drawNeon(btnClanDetailBack, irr::video::SColor(160, 148, 163, 184));
+				drawNeon(btnClanDetailLeave, cGold);
+				drawNeon(btnClanDetailRequest, cCyan);
+				drawNeon(btnClanMemPrev, cCyan);
+				drawNeon(btnClanMemNext, cCyan);
+			}
+			if(wMailbox && wMailbox->isVisible()) {
+				drawNeon(pnlMailboxTable, cCyan);
+				drawNeon(btnMailboxBack, irr::video::SColor(160, 148, 163, 184));
+				drawNeon(btnMailboxHelp, cCyan);
+				drawNeon(btnMbPrev, cCyan);
+				drawNeon(btnMbNext, cCyan);
+				for(int r = 0; r < 8; ++r) {
+					if(pnlMbRow[r] && pnlMbRow[r]->isVisible()) {
+						if(btnMbRowClaim[r] && btnMbRowClaim[r]->isVisible()) drawNeon(btnMbRowClaim[r], cEmer);
+						if(btnMbRowDiscard[r] && btnMbRowDiscard[r]->isVisible()) drawNeon(btnMbRowDiscard[r], irr::video::SColor(180, 248, 113, 113));
+					}
+				}
+			}
+			if(wRankingMenu && wRankingMenu->isVisible()) {
+				drawNeon(pnlRankPvp, cGold);
+				drawNeon(pnlRankLvl, cCyan);
+				drawNeon(btnRankingBack, irr::video::SColor(160, 148, 163, 184));
+				drawNeon(btnRankPvpPrev, cCyan);
+				drawNeon(btnRankPvpNext, cCyan);
+				drawNeon(btnRankLvlPrev, cCyan);
+				drawNeon(btnRankLvlNext, cCyan);
+			}
+			if(wReplay && wReplay->isVisible()) {
+				drawNeon(pnlReplayLeft, cCyan);
+				drawNeon(pnlReplayRight, cPurp);
+				drawNeon(btnReplayCancel, irr::video::SColor(160, 148, 163, 184));
+				drawNeon(btnReplayPrev, cCyan);
+				drawNeon(btnReplayNext, cCyan);
+				for(int r = 0; r < 10; ++r) {
+					if(btnReplayRowSelect[r] && btnReplayRowSelect[r]->isVisible() && (replayPage * 10 + r == selectedReplayIdx)) {
+						driver->draw2DRectangle(irr::video::SColor(42, 56, 189, 248), btnReplayRowSelect[r]->getAbsolutePosition());
+					}
+				}
+				drawNeon(btnLoadReplay, cEmer);
+				drawNeon(btnRenameReplay, cPurp);
+				drawNeon(btnDeleteReplay, irr::video::SColor(180, 248, 113, 113));
+			}
+			}
+			if(wMyAvaHelpModal && wMyAvaHelpModal->isVisible()) {
+				drawNeon(wMyAvaHelpModal, cCyan);
+				drawNeon(btnMyAvaHelpClose, cGold);
+			}
+			if(wConfirmPurchase && wConfirmPurchase->isVisible()) {
+				drawNeon(wConfirmPurchase, cCyan);
+				drawNeon(btnConfirmYes, cCyan);
+				drawNeon(btnConfirmNo, cGold);
+			}
+			if(wAdventureMode && wAdventureMode->isVisible() && (!wDuelReward || !wDuelReward->isVisible())) {
+				const irr::s32 divY = Scale(48) + Scale(14) + Scale(44);
+				const irr::s32 padX = std::max(Scale(16), (int)(window_size.Width * 0.022f));
+				driver->draw2DRectangle(irr::video::SColor(200, 226, 232, 240), irr::core::recti(padX, divY, (irr::s32)window_size.Width - padX, divY + 2));
+				drawNeon(pnlAdventureLeft, cCyan);
+				drawNeon(pnlAdventureCenter, cPurp);
+				drawNeon(pnlAdventureDetails, cCyan);
+				drawNeon(pnlAdventureDetailsRight, cGold);
+				drawNeon(pnlAdventureRight, cPurp);
+				drawNeon(pnlAdventureStats, cCyan);
+
+				drawNeon(cbAdventureSeries, cPurp);
+				drawNeon(cbAdventureArc, cPurp);
+				drawNeon(cbAdventureUserDeck, cPurp);
+				drawNeon(cbAdventureDifficulty, cPurp);
+
+				int selNpc = -1;
+				if(lstAdventureNPC) selNpc = lstAdventureNPC->getSelected();
+				if(selNpc < 0 && cbAdventureNPC) selNpc = cbAdventureNPC->getSelected();
+
+				for(int i = 0; i < 20; ++i) {
+					if(btnAdventureNpcs[i] && btnAdventureNpcs[i]->isVisible()) {
+						if(!btnAdventureNpcs[i]->isEnabled()) {
+							drawNeon(btnAdventureNpcs[i], irr::video::SColor(80, 100, 116, 139));
+						} else if(i == selNpc) {
+							drawNeon(btnAdventureNpcs[i], cGold);
+						} else {
+							drawNeon(btnAdventureNpcs[i], irr::video::SColor(220, 56, 189, 248));
+						}
+					}
+				}
+				drawNeon(btnAdventureDuel, cEmer);
+				drawNeon(btnAdventureBack, irr::video::SColor(160, 148, 163, 184));
+			}
+			if(wRoomListPlaceholder && wRoomListPlaceholder->isVisible()) {
+				drawNeon(pnlRoomBlock1, cCyan);
+				drawNeon(pnlRoomBlock2, cPurp);
+				drawNeon(roomListTable, cCyan);
+				drawNeon(btnLanRefresh2, cCyan);
+				drawNeon(btnCreateHost2, cGold);
+				drawNeon(btnJoinHost2, cEmer);
+				drawNeon(btnJoinCancel2, irr::video::SColor(160, 148, 163, 184));
+			}
+			if(wHostPrepare && wHostPrepare->isVisible()) {
+				drawNeon(wHostPrepare, irr::video::SColor(180, 56, 189, 248));
+				drawNeon(pnlHostPrepRules, cCyan);
+				drawNeon(cbDeckSelect, cPurp);
+				if(btnHostPrepReady && btnHostPrepReady->isVisible()) drawNeon(btnHostPrepReady, cEmer);
+				if(btnHostPrepNotReady && btnHostPrepNotReady->isVisible()) drawNeon(btnHostPrepNotReady, cGold);
+				if(btnHostPrepStart && btnHostPrepStart->isVisible()) drawNeon(btnHostPrepStart, cCyan);
+				if(btnHostPrepCancel && btnHostPrepCancel->isVisible()) drawNeon(btnHostPrepCancel, irr::video::SColor(200, 239, 68, 68));
+				for(int i = 0; i < 6; ++i) {
+					if(stHostPrepDuelist[i] && stHostPrepDuelist[i]->isVisible()) {
+						drawNeon(stHostPrepDuelist[i], i < dInfo.team1 ? cCyan : cPurp);
+					}
+					if(btnHostPrepKick[i] && btnHostPrepKick[i]->isVisible()) {
+						drawNeon(btnHostPrepKick[i], irr::video::SColor(200, 239, 68, 68));
+					}
+				}
+				if(btnHostPrepDuelist && btnHostPrepDuelist->isVisible()) drawNeon(btnHostPrepDuelist, cCyan);
+				if(btnHostPrepOB && btnHostPrepOB->isVisible()) drawNeon(btnHostPrepOB, cPurp);
+				if(btnHostPrepWindBot && btnHostPrepWindBot->isVisible()) drawNeon(btnHostPrepWindBot, cGold);
+			}
+			if(wTopNavBar && wTopNavBar->isVisible()) {
+				int activeIdx = 0;
+				if(wAdventureMode && wAdventureMode->isVisible()) activeIdx = 3;
+				else if(wRoomListPlaceholder && wRoomListPlaceholder->isVisible()) activeIdx = 2;
+				else if(wMainMenu && wMainMenu->isVisible()) activeIdx = 0;
+				else activeIdx = 1;
+				if(btnNavItems[activeIdx]) {
+					auto r = btnNavItems[activeIdx]->getAbsolutePosition();
+					driver->draw2DRectangle(irr::video::SColor(255, 56, 189, 248), irr::core::recti(r.UpperLeftCorner.X + 8, r.LowerRightCorner.Y + 2, r.LowerRightCorner.X - 8, r.LowerRightCorner.Y + 4));
+				}
+			}
+		}
+		if(!dInfo.isInDuel && !is_building && wLogin && wLogin->isVisible() && wLoginCard) {
+			const irr::video::SColor cCyan(230, 56, 189, 248);
+			const irr::video::SColor cPurp(210, 168, 85, 247);
+			const irr::video::SColor cEmer(230, 52, 211, 153);
+			const irr::video::SColor cRed(210, 248, 113, 113);
+			auto cr = wLoginCard->getAbsolutePosition();
+			driver->draw2DRectangleOutline(cr, cCyan);
+			driver->draw2DRectangle(irr::video::SColor(190, 56, 189, 248), irr::core::recti(cr.UpperLeftCorner.X + Scale(24), cr.UpperLeftCorner.Y + Scale(58), cr.LowerRightCorner.X - Scale(24), cr.UpperLeftCorner.Y + Scale(60)));
+			if(ebLoginUser && ebLoginUser->isVisible()) driver->draw2DRectangleOutline(ebLoginUser->getAbsolutePosition(), cCyan);
+			if(ebLoginPass && ebLoginPass->isVisible()) driver->draw2DRectangleOutline(ebLoginPass->getAbsolutePosition(), cPurp);
+			if(btnLoginSubmit && btnLoginSubmit->isVisible()) driver->draw2DRectangleOutline(btnLoginSubmit->getAbsolutePosition(), cEmer);
+			if(btnLoginExit && btnLoginExit->isVisible()) driver->draw2DRectangleOutline(btnLoginExit->getAbsolutePosition(), cRed);
+		}
+		if(dInfo.isInDuel) {
+			irr::gui::IGUIElement* duelModals[] = {
+				wCardSelect, wCardDisplay, wQuery, wOptions, wPosSelect, wFTSelect,
+				gSettings.window, wHand, wANNumber, wANCard, wANAttribute, wANRace,
+				wMessage, wACMessage, wFileSave, gBot.window
+			};
+			auto isDuelDescendant = [](irr::gui::IGUIElement* el, irr::gui::IGUIElement* root) {
+				if(!el || !root) return false;
+				if(el == root) return true;
+				irr::gui::IGUIElement* p = el->getParent();
+				while(p) {
+					if(p == root) return true;
+					p = p->getParent();
+				}
+				return false;
+			};
+			auto drawNeon = [&](irr::gui::IGUIElement* el, irr::video::SColor col) {
+				if(el && el->isVisible()) {
+					irr::gui::IGUIElement* p = el->getParent();
+					bool parentVis = true;
+					while(p) {
+						if(!p->isVisible()) { parentVis = false; break; }
+						p = p->getParent();
+					}
+					if(parentVis) {
+						for(auto* m : duelModals) {
+							if(m && m->isVisible() && !isDuelDescendant(el, m)) {
+								if(m->getAbsolutePosition().isRectCollided(el->getAbsolutePosition())) {
+									return;
+								}
+							}
+						}
+						driver->draw2DRectangleOutline(el->getAbsolutePosition(), col);
+					}
+				}
+			};
+			if(wCardImg && wCardImg->isVisible())
+				drawNeon(wCardImg, irr::video::SColor(220, 56, 189, 248));
+			if(wInfos && wInfos->isVisible())
+				drawNeon(wInfos, irr::video::SColor(180, 56, 189, 248));
+			if(wFTSelect && wFTSelect->isVisible()) {
+				drawNeon(wFTSelect, irr::video::SColor(220, 56, 189, 248));
+				if(btnFirst && btnFirst->isVisible())
+					drawNeon(btnFirst, irr::video::SColor(220, 56, 189, 248));
+				if(btnSecond && btnSecond->isVisible())
+					drawNeon(btnSecond, irr::video::SColor(220, 56, 189, 248));
+			}
+			if(wPosSelect && wPosSelect->isVisible()) {
+				drawNeon(wPosSelect, irr::video::SColor(220, 56, 189, 248));
+				drawNeon(btnPSAU, irr::video::SColor(220, 56, 189, 248));
+				drawNeon(btnPSAD, irr::video::SColor(220, 56, 189, 248));
+				drawNeon(btnPSDU, irr::video::SColor(220, 56, 189, 248));
+				drawNeon(btnPSDD, irr::video::SColor(220, 56, 189, 248));
+			}
+			if(wQuery && wQuery->isVisible()) {
+				drawNeon(wQuery, irr::video::SColor(220, 56, 189, 248));
+				if(btnYes && btnYes->isVisible()) drawNeon(btnYes, irr::video::SColor(220, 52, 211, 153));
+				if(btnNo && btnNo->isVisible()) drawNeon(btnNo, irr::video::SColor(220, 239, 68, 68));
+			}
+			if(wOptions && wOptions->isVisible()) {
+				drawNeon(wOptions, irr::video::SColor(220, 56, 189, 248));
+				for(int i = 0; i < 5; ++i) {
+					if(btnOption[i] && btnOption[i]->isVisible())
+						drawNeon(btnOption[i], irr::video::SColor(200, 56, 189, 248));
+				}
+			}
+			if(btnLeaveGame && btnLeaveGame->isVisible())
+				drawNeon(btnLeaveGame, irr::video::SColor(220, 239, 68, 68));
+			if(btnChainIgnore && btnChainIgnore->isVisible())
+				drawNeon(btnChainIgnore, btnChainIgnore->isPressed() ? irr::video::SColor(220, 239, 68, 68) : irr::video::SColor(140, 100, 116, 139));
+			if(btnChainAlways && btnChainAlways->isVisible())
+				drawNeon(btnChainAlways, btnChainAlways->isPressed() ? irr::video::SColor(220, 251, 191, 36) : irr::video::SColor(140, 100, 116, 139));
+			if(btnChainWhenAvail && btnChainWhenAvail->isVisible())
+				drawNeon(btnChainWhenAvail, btnChainWhenAvail->isPressed() ? irr::video::SColor(220, 56, 189, 248) : irr::video::SColor(140, 100, 116, 139));
+			if(btnShuffle && btnShuffle->isVisible())
+				drawNeon(btnShuffle, irr::video::SColor(200, 56, 189, 248));
+			if(btnCancelOrFinish && btnCancelOrFinish->isVisible())
+				drawNeon(btnCancelOrFinish, irr::video::SColor(220, 251, 191, 36));
+
+			bool duelModalActive = (wCardSelect && wCardSelect->isVisible())
+				|| (wCardDisplay && wCardDisplay->isVisible())
+				|| (wQuery && wQuery->isVisible())
+				|| (wOptions && wOptions->isVisible()) || (wCmdMenu && wCmdMenu->isVisible()) || (wPosSelect && wPosSelect->isVisible()) || (wFTSelect && wFTSelect->isVisible()) || (wANAttribute && wANAttribute->isVisible()) || (wANCard && wANCard->isVisible()) || (wANNumber && wANNumber->isVisible()) || (wANRace && wANRace->isVisible());
+
+			if(!duelModalActive) {
+				irr::gui::IGUIButton* phaseBtns[] = { btnDP, btnSP, btnM1, btnBP, btnM2, btnEP };
+				for(auto* pb : phaseBtns) {
+					if(pb && pb->isVisible()) {
+						if(pb->isEnabled())
+							drawNeon(pb, irr::video::SColor(220, 251, 191, 36));
+						else
+							drawNeon(pb, irr::video::SColor(200, 56, 189, 248));
+					}
+				}
+			}
+
+			if(wCmdMenu && wCmdMenu->isVisible()) {
+				irr::gui::IGUIButton* cmdBtns[] = {
+					btnActivate, btnSummon, btnSPSummon, btnMSet, btnSSet, btnRepos, btnAttack, btnShowList, btnOperation, btnReset
+				};
+				for(auto* b : cmdBtns) {
+					if(b && b->isVisible()) {
+						drawNeon(b, irr::video::SColor(220, 56, 189, 248));
+					}
+				}
+			}
+		}
+		EnableMaterial2D(false);
+		if(cardimagetextureloading) {
+			ShowCardInfo(showingcard);
+		}
+		if(signalFrame > 0) {
+			uint32_t movetime = std::min(delta_time, signalFrame);
+			signalFrame -= movetime;
+			if(!signalFrame)
+				frameSignal.Set();
+		}
+		if(waitFrame >= 0.0f) {
+			waitFrame += (float)delta_time * 60.0f / 1000.0f;
+			if((int)std::round(waitFrame) % 90 == 0) {
+				stHintMsg->setText(gDataManager->GetSysString(1390).data());
+			} else if((int)std::round(waitFrame) % 90 == 30) {
+				stHintMsg->setText(gDataManager->GetSysString(1391).data());
+			} else if((int)std::round(waitFrame) % 90 == 60) {
+				stHintMsg->setText(gDataManager->GetSysString(1392).data());
+			}
+		}
+		driver->endScene();
+		gMutex.unlock();
+		if(closeDuelWindow)
+			CloseDuelWindow();
+		if (DuelClient::try_needed) {
+			DuelClient::try_needed = false;
+			DuelClient::StartClient(DuelClient::temp_ip, DuelClient::temp_port, dInfo.secret.game_id, false);
+		}
+		{
+			std::lock_guard<epro::mutex> lk(popupCheck);
+			if(queued_msg.size()) {
+				if(!dInfo.isInDuel && !is_building && isEcosystemVisible() && wConfirmPurchase && stConfirmPurchaseTitle && stConfirmPurchaseMsg) {
+					pendingConfirmType = -1;
+					pendingConfirmId = 0;
+					stConfirmPurchaseTitle->setText(queued_caption.empty() ? L"AVISO" : queued_caption.data());
+					stConfirmPurchaseMsg->setText(queued_msg.data());
+					if(btnConfirmYes) btnConfirmYes->setText(L"Entendido");
+					if(btnConfirmNo) btnConfirmNo->setVisible(false);
+					wConfirmPurchase->setVisible(true);
+					env->getRootGUIElement()->bringToFront(wConfirmPurchase);
+				} else {
+					env->addMessageBox(queued_caption.data(), queued_msg.data());
+				}
+				queued_msg.clear();
+				queued_caption.clear();
+			}
+		}
+		{
+			std::lock_guard<epro::mutex> lk(progressStatusLock);
+			if(progressStatus.newFile) {
+				updateProgressText->setText(progressStatus.progressText.data());
+				updateProgressTop->setVisible(!progressStatus.subProgressText.empty());
+				updateSubprogressText->setText(progressStatus.subProgressText.data());
+			}
+			updateProgressTop->setProgress(progressStatus.progressTop);
+			updateProgressBottom->setProgress(progressStatus.progressBottom);
+		}
+		discord.Check();
+		if(discord.IsConnected() && !was_connected) {
+			was_connected = true;
+			env->setFocus(stACMessage);
+			stACMessage->setText(gDataManager->GetSysString(1437).data());
+			PopupElement(wACMessage, 30);
+		} else if(!discord.IsConnected() && was_connected) {
+			was_connected = false;
+			env->setFocus(stACMessage);
+			stACMessage->setText(gDataManager->GetSysString(1438).data());
+			PopupElement(wACMessage, 30);
+		}
+		if(!wQuery->isVisible()) {
+			if(!update_prompted && gClientUpdater->HasUpdate() && !(dInfo.isInDuel || dInfo.isInLobby || is_siding
+				|| wRoomListPlaceholder->isVisible() || wLanWindow->isVisible()
+				|| wCreateHost->isVisible() || wHostPrepare->isVisible())) {
+				std::lock_guard<epro::mutex> lock(gMutex);
+				menuHandler.prev_operation = ACTION_UPDATE_PROMPT;
+				stQMessage->setText(epro::format(L"{}\n{}", gDataManager->GetSysString(1460), gDataManager->GetSysString(1461)).data());
+				SetCentered(wQuery);
+				PopupElement(wQuery);
+				update_prompted = true;
+			} else if (show_changelog) {
+				show_changelog = false;
+			}
+			else if(needs_to_acknowledge_discord_host) {
+				std::lock_guard<epro::mutex> lock(gMutex);
+				menuHandler.prev_operation = ACTION_ACKNOWLEDGE_HOST;
+				stQMessage->setText(epro::format(gDataManager->GetSysString(1468), dInfo.secret.host.address, dInfo.secret.host.port).data());
+				SetCentered(wQuery);
+				PopupElement(wQuery);
+				needs_to_acknowledge_discord_host = false;
+			}
+#if EDOPRO_LINUX && (IRRLICHT_VERSION_MAJOR==1 && IRRLICHT_VERSION_MINOR==9)
+			else if(gGameConfig->useWayland == 2) {
+				std::lock_guard<epro::mutex> lock(gMutex);
+				menuHandler.prev_operation = ACTION_TRY_WAYLAND;
+				stQMessage->setText(L"Do you want to try the new native wayland backend?\nIf you're having issues after enabling it manually change the useWayland option in your system.conf file.");
+				SetCentered(wQuery);
+				PopupElement(wQuery);
+				show_changelog = false;
+			}
+#endif
+		}
+#if EDOPRO_MACOS && (IRRLICHT_VERSION_MAJOR==1 && IRRLICHT_VERSION_MINOR==9)
+		if(!wMessage->isVisible() && gGameConfig->useIntegratedGpu == 2) {
+			std::lock_guard<epro::mutex> lock(gMutex);
+			gGameConfig->useIntegratedGpu = 1;
+			SaveConfig();
+			stMessage->setText(L"The game is using the integrated gpu, if you want it to use the dedicated one change it from the settings.");
+			PopupElement(wMessage);
+		}
+#endif
+		if(!update_checked && gClientUpdater->UpdateDownloaded()) {
+			if(gClientUpdater->UpdateFailed()) {
+				update_checked = true;
+				HideElement(updateWindow);
+				stMessage->setText(gDataManager->GetSysString(1467).data());
+				PopupElement(wMessage);
+			} else {
+				update_checked = true;
+				gClientUpdater->StartUnzipper(Game::UpdateUnzipBar, mainGame);
+			}
+		}
+#if EDOPRO_MACOS
+		// Vsync is a lost cause on MacOS, emulate it by hadrcoding to 60 fps
+		int fpsLimit = gGameConfig->vsync ? 60 / gGameConfig->vsync : gGameConfig->maxFPS;
+		if(fpsLimit > 0) {
+#else
+		int fpsLimit = gGameConfig->maxFPS;
+		if(gGameConfig->maxFPS > 0 && !gGameConfig->vsync) {
+#endif
+			int64_t delta = std::round(fps * (1000.0f / fpsLimit) - cur_time);
+			if(delta > 0) {
+				int64_t t = timer->getRealTime();
+				while((timer->getRealTime() - t) < delta) {
+					epro::this_thread::sleep_for(std::chrono::milliseconds(1));
+				}
+			}
+		}
+		while(cur_time >= 1000) {
+			fpsCounter->setText(epro::format(gDataManager->GetSysString(1444), fps).data());
+			fps = 0;
+			cur_time -= 1000;
+			if(dInfo.time_player == 0 || dInfo.time_player == 1)
+				if(dInfo.time_left[dInfo.time_player])
+					dInfo.time_left[dInfo.time_player]--;
+		}
+		if(gGameConfig->maxFPS != -1)
+			epro::this_thread::sleep_for(std::chrono::milliseconds(1));
+	}
+	discord.UpdatePresence(DiscordWrapper::TERMINATE);
+	{
+		std::lock_guard<epro::mutex> lk(gMutex);
+		replaySignal.SetNoWait(true);
+		actionSignal.SetNoWait(true);
+		closeDoneSignal.SetNoWait(true);
+		frameSignal.SetNoWait(true);
+	}
+	DuelClient::StopClient(true);
+	//This is set again as waitable in the above call
+	frameSignal.SetNoWait(true);
+	SingleMode::StopPlay(true);
+	ReplayMode::StopReplay(true);
+	ClearTextures();
+	if(isLoggedIn && !sessionToken.empty()) {
+		CallSessionApi("/api/auth/logout", sessionToken, "{}");
+	}
+	SaveConfig();
+#ifdef YGOPRO_BUILD_DLL
+	UnloadCore(ocgcore);
+#endif //YGOPRO_BUILD_DLL
+	//device->drop();
+	return restart;
+}
+bool Game::ApplySkin(const epro::path_string& skinname, bool reload, bool firstrun) {
+	static epro::path_string prev_skin = EPRO_TEXT("");
+	bool applied = true;
+	auto reapply_colors = [&] () {
+		wCardImg->setBackgroundColor(irr::video::SColor(245, 11, 15, 25));
+		stInfo->setOverrideColor(skin::CARDINFO_TYPES_COLOR_VAL);
+		stDataInfo->setOverrideColor(skin::CARDINFO_STATS_COLOR_VAL);
+		stSetName->setOverrideColor(skin::CARDINFO_ARCHETYPE_TEXT_COLOR_VAL);
+		stPasscodeScope->setOverrideColor(skin::CARDINFO_PASSCODE_SCOPE_TEXT_COLOR_VAL);
+		stACMessage->setBackgroundColor(skin::DUELFIELD_ANNOUNCE_TEXT_BACKGROUND_COLOR_VAL);
+		auto tmp_color = skin::DUELFIELD_ANNOUNCE_TEXT_COLOR_VAL;
+		if(tmp_color != 0) {
+			stACMessage->setOverrideColor(tmp_color);
+		} else {
+			stACMessage->enableOverrideColor(false);
+		}
+		stHintMsg->setBackgroundColor(skin::DUELFIELD_TOOLTIP_TEXT_BACKGROUND_COLOR_VAL);
+		tmp_color = skin::DUELFIELD_TOOLTIP_TEXT_COLOR_VAL;
+		if(tmp_color != 0) {
+			stHintMsg->setOverrideColor(tmp_color);
+		} else {
+			stHintMsg->enableOverrideColor(false);
+		}
+		stTip->setBackgroundColor(skin::DUELFIELD_TOOLTIP_TEXT_BACKGROUND_COLOR_VAL);
+		tmp_color = skin::DUELFIELD_TOOLTIP_TEXT_COLOR_VAL;
+		if(tmp_color != 0)
+			stTip->setOverrideColor(tmp_color);
+		stCardListTip->setBackgroundColor(skin::DUELFIELD_TOOLTIP_TEXT_BACKGROUND_COLOR_VAL);
+		if(tmp_color != 0)
+			stCardListTip->setOverrideColor(tmp_color);
+		stCardListTip->setTextAlignment(irr::gui::EGUIA_CENTER, irr::gui::EGUIA_CENTER);
+		auto roomlistcolor = skin::ROOMLIST_TEXTS_COLOR_VAL;
+		stVersus->setOverrideColor(roomlistcolor);
+		stBestof->setOverrideColor(roomlistcolor);
+		ebRoomNameText->setOverrideColor(roomlistcolor);
+		((irr::gui::CGUICustomCheckBox*)chkShowPassword)->setColor(roomlistcolor);
+		((irr::gui::CGUICustomCheckBox*)chkShowActiveRooms)->setColor(roomlistcolor);
+		fpsCounter->setOverrideColor(skin::FPS_TEXT_COLOR_VAL);
+		for(auto& repo : repoInfoGui) {
+			repo.second.progress1->setColors(skin::PROGRESSBAR_FILL_COLOR_VAL, skin::PROGRESSBAR_EMPTY_COLOR_VAL);
+			repo.second.progress2->setColors(skin::PROGRESSBAR_FILL_COLOR_VAL, skin::PROGRESSBAR_EMPTY_COLOR_VAL);
+		}
+		updateProgressTop->setColors(skin::PROGRESSBAR_FILL_COLOR_VAL, skin::PROGRESSBAR_EMPTY_COLOR_VAL);
+		updateProgressBottom->setColors(skin::PROGRESSBAR_FILL_COLOR_VAL, skin::PROGRESSBAR_EMPTY_COLOR_VAL);
+		btnPSAD->setImage(imageManager.tCover[0]);
+		btnPSDD->setImage(imageManager.tCover[0]);
+		btnSettings->setImage(imageManager.tSettings);
+		btnHand[0]->setImage(imageManager.tHand[0]);
+		btnHand[1]->setImage(imageManager.tHand[1]);
+		btnHand[2]->setImage(imageManager.tHand[2]);
+	};
+	if(!skinSystem || ((skinname == prev_skin || (reload && prev_skin == EPRO_TEXT(""))) && !firstrun))
+		return false;
+	if(!reload)
+		prev_skin = skinname;
+	if(prev_skin == NoSkinLabel()) {
+		auto skin = env->createSkin(irr::gui::EGST_WINDOWS_METALLIC);
+		env->setSkin(skin);
+		skin->drop();
+		skin::ResetDefaults();
+		imageManager.ResetTextures();
+	} else {
+		if(skinSystem->applySkin(prev_skin.data())) {
+#define CLR(val1,val2,val3,val4) irr::video::SColor(val1,val2,val3,val4)
+#define DECLR(what,val) skin::what##_VAL = skinSystem->getCustomColor(skin::what,val);
+#include "custom_skin_enum.inl"
+#undef DECLR
+#undef CLR
+			imageManager.ChangeTextures(epro::format(EPRO_TEXT("./skin/{}/textures/"), prev_skin));
+		} else {
+			if(firstrun)
+				return false;
+			applied = false;
+			auto skin = env->createSkin(irr::gui::EGST_WINDOWS_METALLIC);
+			env->setSkin(skin);
+			skin->drop();
+			skin::ResetDefaults();
+			imageManager.ResetTextures();
+		}
+	}
+	auto skin = env->getSkin();
+	skin->setFont(guiFont);
+#define SKIN_SCALE(elem)skin->setSize(elem, Scale(skin->getSize(elem)));
+	skin->setSize(irr::gui::EGDS_SCROLLBAR_SIZE, Scale(20));
+	SKIN_SCALE(irr::gui::EGDS_MENU_HEIGHT)
+	SKIN_SCALE(irr::gui::EGDS_WINDOW_BUTTON_WIDTH)
+	SKIN_SCALE(irr::gui::EGDS_CHECK_BOX_WIDTH)
+	SKIN_SCALE(irr::gui::EGDS_BUTTON_WIDTH)
+	SKIN_SCALE(irr::gui::EGDS_BUTTON_HEIGHT)
+	SKIN_SCALE(irr::gui::EGDS_TITLEBARTEXT_DISTANCE_X)
+	SKIN_SCALE(irr::gui::EGDS_TITLEBARTEXT_DISTANCE_Y)
+	SKIN_SCALE(irr::gui::EGDS_TEXT_DISTANCE_X)
+	SKIN_SCALE(irr::gui::EGDS_TEXT_DISTANCE_Y)
+	SKIN_SCALE(irr::gui::EGDS_MESSAGE_BOX_GAP_SPACE)
+#undef SKIN_SCALE
+	skin->setColor(irr::gui::EGDC_SCROLLBAR, irr::video::SColor(240, 15, 23, 42));
+	skin->setColor(irr::gui::EGDC_3D_FACE, irr::video::SColor(240, 15, 23, 42));
+	skin->setColor(irr::gui::EGDC_3D_DARK_SHADOW, irr::video::SColor(255, 10, 15, 26));
+	skin->setColor(irr::gui::EGDC_3D_SHADOW, irr::video::SColor(255, 30, 41, 59));
+	if(wInfos) {
+		wInfos->setTabHeight(skin->getSize(irr::gui::EGDS_BUTTON_HEIGHT) + Scale(2));
+		wInfos->setTabVerticalAlignment(irr::gui::EGUIA_UPPERLEFT);
+	}
+	if(prev_skin == NoSkinLabel()){
+		for (int i = 0; i < irr::gui::EGDC_COUNT; ++i) {
+			irr::video::SColor col = skin->getColor((irr::gui::EGUI_DEFAULT_COLOR)i);
+			col.setAlpha(224);
+			skin->setColor((irr::gui::EGUI_DEFAULT_COLOR)i, col);
+		}
+	}
+	if(!firstrun)
+		reapply_colors();
+	if(wAbout)
+		wAbout->setRelativePosition(irr::core::recti(0, 0, std::min(Scale(450), stAbout->getTextWidth() + Scale(20)), std::min(stAbout->getTextHeight() + Scale(40), Scale(700))));
+	if(dpi_scale > 1.5f) {
+		auto* sprite_texture = imageManager.GetCheckboxScaledTexture(dpi_scale);
+		if(sprite_texture) {
+			auto* sprites = skin->getSpriteBank();
+			auto sprite_id = sprites->addTextureAsSprite(sprite_texture);
+			if(sprite_id != -1)
+				skin->setIcon(irr::gui::EGDI_CHECK_BOX_CHECKED, sprite_id);
+		}
+	}
+	return applied;
+}
+void Game::RefreshDeck(irr::gui::IGUIComboBox* cbDeck) {
+	cbDeck->clear();
+	if(isLoggedIn) {
+		std::lock_guard<epro::mutex> lk(inventoryMutex);
+		for(const auto& slot : userDeckSlots) {
+			cbDeck->addItem(slot.name.c_str());
+		}
+	} else {
+		for(auto& file : Utils::FindFiles(EPRO_TEXT("./deck/"), { EPRO_TEXT("ydk") })) {
+			file.erase(file.size() - 4);
+			cbDeck->addItem(Utils::ToUnicodeIfNeeded(file).data());
+		}
+	}
+	std::wstring preferred = (isLoggedIn && !activeUserDeckName.empty()) ? activeUserDeckName : gGameConfig->lastdeck;
+	for(irr::u32 i = 0; i < cbDeck->getItemCount(); ++i) {
+		if(preferred == cbDeck->getItem(i)) {
+			cbDeck->setSelected(static_cast<irr::s32>(i));
+			break;
+		}
+	}
+}
+void Game::RefreshLFLists() {
+	cbHostLFList->clear();
+	cbHostLFList->setSelected(0);
+	cbDBLFList->clear();
+	cbDBLFList->setSelected(0);
+	auto prevFilter = std::max(0, cbFilterBanlist->getSelected());
+	cbFilterBanlist->clear();
+	cbFilterBanlist->addItem(epro::format(L"[{}]", gDataManager->GetSysString(1226)).data());
+	for (auto &list : gdeckManager->_lfList) {
+		auto hostIndex = cbHostLFList->addItem(list.listName.data(), list.hash);
+		auto deckIndex = cbDBLFList->addItem(list.listName.data(), list.hash);
+		cbFilterBanlist->addItem(list.listName.data(), list.hash);
+		if (gGameConfig->lastlflist == list.hash) {
+			cbHostLFList->setSelected(hostIndex);
+			cbDBLFList->setSelected(deckIndex);
+		}
+	}
+		for(irr::u32 i = 0; i < cbHostLFList->getItemCount(); ++i) {
+		std::wstring nm(cbHostLFList->getItem(i));
+		if(nm.find(L"2026.10") != std::wstring::npos && nm.find(L"TCG") != std::wstring::npos) {
+			cbHostLFList->setSelected((irr::s32)i);
+			cbDBLFList->setSelected((irr::s32)i);
+			break;
+		}
+	}
+	cbHostLFList->setEnabled(false);
+	cbDBLFList->setEnabled(false);
+	deckBuilder.filterList = &gdeckManager->_lfList[cbDBLFList->getSelected()];
+	cbFilterBanlist->setSelected(prevFilter);
+}
+void Game::RefreshAiDecks() {
+	gBot.bots.clear();
+	FileStream windbots{ EPRO_TEXT("./WindBot/bots.json"), FileStream::in };
+	if (windbots.good()) {
+		nlohmann::json j;
+		try {
+			windbots >> j;
+		}
+		catch(const std::exception& e) {
+			ErrorLog("Failed to load WindBot Ignite config json: {}", e.what());
+		}
+		if(j.is_array()) {
+#if EDOPRO_LINUX || EDOPRO_MACOS
+			{
+				auto it = gGameConfig->user_configs.find("posixPathExtension");
+				if(it != gGameConfig->user_configs.end() && it->is_string()) {
+					WindBot::executablePath = it->get<epro::path_string>();
+				} else if((it = gGameConfig->configs.find("posixPathExtension")) != gGameConfig->configs.end()
+						  && it->is_string()) {
+					WindBot::executablePath = it->get<epro::path_string>();
+				}
+			}
+#endif
+			WindBot generic_engine_bot;
+			for(auto& obj : j) {
+				try {
+					WindBot bot;
+					bot.name = BufferIO::DecodeUTF8(obj.at("name").get_ref<std::string&>());
+					bot.deck = BufferIO::DecodeUTF8(obj.at("deck").get_ref<std::string&>());
+					bot.deckfile = epro::format(L"AI_{}", bot.deck);
+					bot.difficulty = obj.at("difficulty").get<int>();
+					for(auto& masterRule : obj.at("masterRules")) {
+						if(masterRule.is_number()) {
+							bot.masterRules.insert(masterRule.get<int>());
+						}
+					}
+					bool is_generic_engine = bot.deck == L"Lucky";
+					if(is_generic_engine)
+						generic_engine_bot = bot;
+					else
+						gBot.bots.push_back(std::move(bot));
+				}
+				catch(const std::exception& e) {
+					ErrorLog("Failed to parse WindBot Ignite config json entry: {}", e.what());
+				}
+			}
+			if(generic_engine_bot.deck.size()) {
+				gBot.bots.push_back(std::move(generic_engine_bot));
+				gBot.genericEngine = &gBot.bots.back();
+			}
+		}
+	} else {
+		ErrorLog("Failed to open WindBot Ignite config json!");
+	}
+}
+void Game::RefreshReplay() {
+	lstReplayList->resetPath();
+	replayEntries.clear();
+	int count = (int)lstReplayList->getItemCount();
+	for(int i = 0; i < count; ++i) {
+		const wchar_t* item = lstReplayList->getListItem(i, false);
+		if(!item) continue;
+		std::wstring fname(item);
+		if(fname == L"..") continue;
+		ReplayRowData row{};
+		row.listIndex = i;
+		row.fileName = fname;
+		row.isDir = lstReplayList->isDirectory(i);
+		if(row.isDir) {
+			row.playable = true;
+			row.dateStr = L"Carpeta";
+			row.playerStr = L"-";
+			row.rivalStr = L"-";
+			row.turnsStr = L"-";
+			row.resultStr = L"Carpeta de repeticiones";
+		} else {
+			Replay rep;
+			const auto path = Utils::ToPathString(lstReplayList->getListItem(i, true));
+			if(rep.OpenReplay(path)) {
+				row.playable = rep.CanBePlayedInStreamedMode() || (rep.CanBePlayedInOldMode() && coreloaded);
+				time_t curtime = rep.pheader.base.timestamp;
+				wchar_t tbuf[32]{};
+				if(std::tm* tm_info = std::localtime(&curtime))
+					std::wcsftime(tbuf, 32, L"%Y/%m/%d %H:%M:%S", tm_info);
+				row.dateStr = tbuf;
+				const auto& names = rep.GetPlayerNames();
+				int p0 = rep.GetPlayersCount(0);
+				int p1 = rep.GetPlayersCount(1);
+				std::wstring team0, team1;
+				for(int k = 0; k < p0 && k < (int)names.size(); ++k) {
+					if(!team0.empty()) team0 += L", ";
+					team0 += names[k];
+				}
+				for(int k = 0; k < p1 && (p0 + k) < (int)names.size(); ++k) {
+					if(!team1.empty()) team1 += L", ";
+					team1 += names[p0 + k];
+				}
+				row.playerStr = team0.empty() ? L"Jugador" : team0;
+				row.rivalStr = team1.empty() ? L"Rival" : team1;
+				int turns = rep.GetTurnsCount();
+				row.turnsStr = turns > 0 ? epro::format(L"{} turnos", turns) : L"No disponible";
+				int winner = -1;
+				for(const auto& pkt : rep.packets_stream) {
+					if(pkt.message == 5 /* MSG_WIN */ && !pkt.buffer.empty()) {
+						winner = (int)pkt.buffer[0];
+					}
+				}
+				if(winner == 0)
+					row.resultStr = epro::format(L"Victoria de {}", row.playerStr);
+				else if(winner == 1)
+					row.resultStr = epro::format(L"Victoria de {}", row.rivalStr);
+				else if(winner == 2)
+					row.resultStr = L"Empate";
+				else
+					row.resultStr = L"Duelo guardado";
+			} else {
+				row.playable = false;
+				row.dateStr = L"-";
+				row.playerStr = L"-";
+				row.rivalStr = L"-";
+				row.turnsStr = L"-";
+				row.resultStr = L"Archivo no legible";
+			}
+		}
+		replayEntries.push_back(std::move(row));
+	}
+	replayPage = 0;
+	selectedReplayIdx = replayEntries.empty() ? -1 : 0;
+	UpdateReplayPageUI();
+	SelectReplayRow(selectedReplayIdx);
+}
+void Game::UpdateReplayPageUI() {
+	int total = (int)replayEntries.size();
+	int totalPages = std::max(1, (total + 9) / 10);
+	if(replayPage < 0) replayPage = 0;
+	if(replayPage >= totalPages) replayPage = totalPages - 1;
+	int start = replayPage * 10;
+	for(int r = 0; r < 10; ++r) {
+		int idx = start + r;
+		if(idx < total) {
+			const auto& row = replayEntries[idx];
+			if(stReplayRowNum[r]) { stReplayRowNum[r]->setText(epro::format(L"#{}", idx + 1).c_str()); stReplayRowNum[r]->setVisible(true); }
+			if(stReplayRowName[r]) {
+				std::wstring disp = row.isDir ? (L"[Carpeta] " + row.fileName) : epro::format(L"{} vs {}", row.playerStr, row.rivalStr);
+				stReplayRowName[r]->setText(disp.c_str());
+				stReplayRowName[r]->setOverrideColor(idx == selectedReplayIdx ? irr::video::SColor(255, 251, 191, 36) : irr::video::SColor(255, 248, 250, 252));
+				stReplayRowName[r]->setVisible(true);
+			}
+			if(stReplayRowDate[r]) { stReplayRowDate[r]->setText(row.dateStr.c_str()); stReplayRowDate[r]->setVisible(true); }
+			if(btnReplayRowSelect[r]) {
+				btnReplayRowSelect[r]->setText(L"");
+				btnReplayRowSelect[r]->setVisible(true);
+			}
+		} else {
+			if(stReplayRowNum[r]) stReplayRowNum[r]->setVisible(false);
+			if(stReplayRowName[r]) stReplayRowName[r]->setVisible(false);
+			if(stReplayRowDate[r]) stReplayRowDate[r]->setVisible(false);
+			if(btnReplayRowSelect[r]) btnReplayRowSelect[r]->setVisible(false);
+		}
+	}
+	if(stReplayPage) stReplayPage->setText(epro::format(L"P\u00E1gina {} / {}", replayPage + 1, totalPages).c_str());
+	if(btnReplayPrev) btnReplayPrev->setEnabled(replayPage > 0);
+	if(btnReplayNext) btnReplayNext->setEnabled(replayPage + 1 < totalPages);
+}
+void Game::SelectReplayRow(int absIdx) {
+	if(absIdx < 0 || absIdx >= (int)replayEntries.size()) {
+		selectedReplayIdx = -1;
+		if(stRepDetFile) stRepDetFile->setText(L"Selecciona una repetici\u00F3n de la tabla");
+		if(stRepDetDate) stRepDetDate->setText(L"");
+		if(stRepDetPlayer) stRepDetPlayer->setText(L"");
+		if(stRepDetRival) stRepDetRival->setText(L"");
+		if(stRepDetTurns) stRepDetTurns->setText(L"");
+		if(stRepDetResult) stRepDetResult->setText(L"");
+		if(btnLoadReplay) btnLoadReplay->setEnabled(false);
+		if(btnRenameReplay) btnRenameReplay->setEnabled(false);
+		if(btnDeleteReplay) btnDeleteReplay->setEnabled(false);
+		UpdateReplayPageUI();
+		return;
+	}
+	selectedReplayIdx = absIdx;
+	const auto& row = replayEntries[absIdx];
+	if(lstReplayList) lstReplayList->setSelected(row.listIndex);
+	if(stRepDetFile) stRepDetFile->setText(epro::format(L"Archivo: {}", row.fileName).c_str());
+	if(stRepDetDate) stRepDetDate->setText(epro::format(L"Fecha y hora: {}", row.dateStr).c_str());
+	if(stRepDetPlayer) stRepDetPlayer->setText(epro::format(L"Jugador: {}", row.playerStr).c_str());
+	if(stRepDetRival) stRepDetRival->setText(epro::format(L"Rival: {}", row.rivalStr).c_str());
+	if(stRepDetTurns) stRepDetTurns->setText(epro::format(L"Turnos: {}", row.turnsStr).c_str());
+	if(stRepDetResult) stRepDetResult->setText(epro::format(L"Resultado: {}", row.resultStr).c_str());
+	if(btnLoadReplay) {
+		btnLoadReplay->setText(row.isDir ? gDataManager->GetSysString(1359).data() : gDataManager->GetSysString(1348).data());
+		btnLoadReplay->setEnabled(row.playable);
+	}
+	if(btnRenameReplay) btnRenameReplay->setEnabled(!row.isDir);
+	if(btnDeleteReplay) btnDeleteReplay->setEnabled(!row.isDir);
+	UpdateReplayPageUI();
+}
+void Game::RefreshSingleplay() {
+	lstSinglePlayList->resetPath();
+}
+template<typename T>
+inline void TrySaveInt(T& dest, const irr::gui::IGUIElement* src) {
+	try {
+		dest = static_cast<T>(std::stoul(src->getText()));
+	}
+	catch (...) {}
+}
+void Game::SaveConfig() {
+	gGameConfig->nickname = ebNickName->getText();
+	gGameConfig->lastallowedcards = cbRule->getSelected();
+	gGameConfig->lastDuelParam = duel_param;
+	gGameConfig->lastExtraRules = extra_rules;
+	gGameConfig->lastDuelForbidden = forbiddentypes;
+	TrySaveInt(gGameConfig->timeLimit, ebTimeLimit);
+	TrySaveInt(gGameConfig->team1count, ebTeam1);
+	TrySaveInt(gGameConfig->team2count, ebTeam2);
+	TrySaveInt(gGameConfig->bestOf, ebBestOf);
+	TrySaveInt(gGameConfig->startLP, ebStartLP);
+	TrySaveInt(gGameConfig->startHand, ebStartHand);
+	TrySaveInt(gGameConfig->drawCount, ebDrawCount);
+	TrySaveInt(gGameConfig->minMainDeckSize, ebMainMin);
+	TrySaveInt(gGameConfig->maxMainDeckSize, ebMainMax);
+	TrySaveInt(gGameConfig->minExtraDeckSize, ebExtraMin);
+	TrySaveInt(gGameConfig->maxExtraDeckSize, ebExtraMax);
+	TrySaveInt(gGameConfig->minSideDeckSize, ebSideMin);
+	TrySaveInt(gGameConfig->maxSideDeckSize, ebSideMax);
+	TrySaveInt(gGameConfig->antialias, gSettings.ebAntiAlias);
+	gGameConfig->showConsole = gSettings.chkShowConsole->isChecked();
+	gGameConfig->relayDuel = btnRelayMode->isPressed();
+	gGameConfig->noCheckDeckContent = chkNoCheckDeckContent->isChecked();
+	gGameConfig->noCheckDeckSize = chkNoCheckDeckSize->isChecked();
+	gGameConfig->noShuffleDeck = chkNoShuffleDeck->isChecked();
+	gGameConfig->botThrowRock = gBot.chkThrowRock->isChecked();
+	gGameConfig->botMute = gBot.chkMute->isChecked();
+	auto lastServerIndex = serverChoice->getSelected();
+	if(lastServerIndex >= 0)
+		gGameConfig->lastServer = serverChoice->getItem(lastServerIndex);
+	gGameConfig->chkMAutoPos = gSettings.chkMAutoPos->isChecked();
+	gGameConfig->chkSTAutoPos = gSettings.chkSTAutoPos->isChecked();
+	gGameConfig->chkRandomPos = gSettings.chkRandomPos->isChecked();
+	gGameConfig->chkAutoChain = gSettings.chkAutoChainOrder->isChecked();
+	gGameConfig->chkWaitChain = gSettings.chkNoChainDelay->isChecked();
+	gGameConfig->chkAutoRPS = gSettings.chkAutoRPS->isChecked();
+	gGameConfig->chkIgnore1 = gSettings.chkIgnoreOpponents->isChecked();
+	gGameConfig->chkIgnore2 = gSettings.chkIgnoreSpectators->isChecked();
+	gGameConfig->chkHideHintButton = gSettings.chkHideChainButtons->isChecked();
+	gGameConfig->chkAnime = chkAnime->isChecked();
+#ifdef UPDATE_URL
+	gGameConfig->noClientUpdates = gSettings.chkUpdates->isChecked();
+#endif
+	TrySaveInt(gGameConfig->maxImagesPerFrame, gSettings.ebMaxImagesPerFrame);
+	TrySaveInt(gGameConfig->imageLoadThreads, gSettings.ebImageLoadThreads);
+	TrySaveInt(gGameConfig->imageDownloadThreads, gSettings.ebImageDownloadThreads);
+#if EDOPRO_MACOS && (IRRLICHT_VERSION_MAJOR==1 && IRRLICHT_VERSION_MINOR==9)
+	gGameConfig->useIntegratedGpu = gSettings.chkIntegratedGPU->isChecked();
+#endif
+	gGameConfig->driver_type = static_cast<irr::video::E_DRIVER_TYPE>(gSettings.cbVideoDriver->getItemData(gSettings.cbVideoDriver->getSelected()));
+	if constexpr(SoundManager::HasMultipleBackends()) {
+		gGameConfig->sound_backend = static_cast<SoundManager::BACKEND>(gSettings.cbAudioBackend->getItemData(gSettings.cbAudioBackend->getSelected()));
+	}
+#if EDOPRO_ANDROID
+	if(gGameConfig->Save(epro::format("{}/system.conf", porting::internal_storage))) {
+		Utils::FileCopy(epro::format("{}/system.conf", porting::internal_storage), EPRO_TEXT("./config/system.conf"));
+		return;
+	}
+#endif
+	gGameConfig->Save(EPRO_TEXT("./config/system.conf"));
+}
+Game::RepoGui* Game::AddGithubRepositoryStatusWindow(const GitRepo* repo) {
+	std::wstring name = BufferIO::DecodeUTF8(repo->repo_name);
+	auto a = env->addWindow(Scale(0, 0, 470, 55), false, L"", mRepositoriesInfo);
+	a->getCloseButton()->setVisible(false);
+	a->setDraggable(false);
+	a->setDrawTitlebar(false);
+	a->setDrawBackground(false);
+	env->addStaticText(name.data(), Scale(5, 5, 90 + 295, 20 + 5), false, false, a);
+	auto& grepo = repoInfoGui[repo->repo_path];
+	grepo.progress1 = new IProgressBar(env, Scale(5, 20 + 15, 170 + 295, 20 + 30), -1, a);
+	grepo.progress1->addBorder(1);
+	grepo.progress1->setColors(skin::PROGRESSBAR_FILL_COLOR_VAL, skin::PROGRESSBAR_EMPTY_COLOR_VAL);
+	grepo.progress1->drop();
+	((irr::gui::CGUICustomContextMenu*)mRepositoriesInfo)->addItem(a, -1);
+	grepo.history_button1 = env->addButton(Scale(90 + 295, 0, 170 + 295, 20 + 5), a, BUTTON_REPO_CHANGELOG, gDataManager->GetSysString(1443).data());
+	defaultStrings.emplace_back(grepo.history_button1, 1443);
+	grepo.history_button1->setEnabled(repo->ready);
+
+	auto b = env->addWindow(Scale(0, 0, 10000, 55), false, L"", tabRepositories);
+	b->getCloseButton()->setVisible(false);
+	b->setDraggable(false);
+	b->setDrawTitlebar(false);
+	b->setDrawBackground(false);
+	env->addStaticText(name.data(), Scale(5, 5, 300, 20 + 5), false, false, b);
+	grepo.progress2 = new IProgressBar(env, Scale(5, 20 + 15, 300 - 5, 20 + 30), -1, b);
+	grepo.progress2->addBorder(1);
+	grepo.progress2->setColors(skin::PROGRESSBAR_FILL_COLOR_VAL, skin::PROGRESSBAR_EMPTY_COLOR_VAL);
+	grepo.progress2->drop();
+	((irr::gui::CGUICustomContextMenu*)mTabRepositories)->addItem(b, -1);
+	grepo.history_button2 = env->addButton(Scale(200, 5, 300 - 5, 20 + 10), b, BUTTON_REPO_CHANGELOG, gDataManager->GetSysString(1443).data());
+	defaultStrings.emplace_back(grepo.history_button2, 1443);
+	grepo.history_button2->setEnabled(repo->ready);
+	return &grepo;
+}
+void Game::LoadGithubRepositories() {
+	bool update_ready = true;
+	for(const auto& repo : gRepoManager->GetAllRepos()) {
+		auto grepo = AddGithubRepositoryStatusWindow(repo);
+		if(repo->ready && update_ready) {
+			UpdateRepoInfo(repo, grepo);
+			if(repo->is_language) {
+				auto lang = Utils::ToPathString(repo->language);
+				const auto find_pred = [&lang](const locale_entry_t& locale) {
+					return locale.first == lang;
+				};
+				const auto it = std::find_if(locales.begin(), locales.end(), find_pred);
+				if(it != locales.end())
+					it->second.push_back(Utils::ToPathString(repo->data_path));
+			}
+		} else {
+			update_ready = false;
+		}
+	}
+	if(gRepoManager->IsReadOnly())
+		ParseGithubRepositories(gRepoManager->GetReadyRepos());
+}
+void Game::ParseGithubRepositories(const std::vector<const GitRepo*>& repos) {
+	if(repos.empty())
+		return;
+	bool refresh_db = false;
+	for(auto& repo : repos) {
+		auto grepo = &repoInfoGui[repo->repo_path];
+		UpdateRepoInfo(repo, grepo);
+		auto data_path = Utils::ToPathString(repo->data_path);
+		auto files = Utils::FindFiles(data_path, { EPRO_TEXT("cdb") }, 0);
+		if(!repo->is_language) {
+			for(auto& file : files) {
+				const auto db_path = data_path + file;
+				if(gDataManager->LoadDB(db_path)) {
+					WindBot::AddDatabase(db_path);
+					refresh_db = true;
+				}
+			}
+			gDataManager->LoadStrings(data_path + EPRO_TEXT("strings.conf"));
+			refresh_db = gDataManager->LoadIdsMapping(data_path + EPRO_TEXT("mappings.json")) || refresh_db;
+		} else {
+			if(Utils::ToUTF8IfNeeded(gGameConfig->locale) == repo->language) {
+				for(auto& file : files)
+					refresh_db = gDataManager->LoadLocaleDB(data_path + file) || refresh_db;
+				gDataManager->LoadLocaleStrings(data_path + EPRO_TEXT("strings.conf"));
+			}
+			auto langpath = Utils::ToPathString(repo->language);
+			auto lang = Utils::ToUpperNoAccents(langpath);
+			auto it = std::find_if(locales.begin(), locales.end(),
+								   [&lang](const auto& locale) {
+									   return Utils::ToUpperNoAccents(locale.first) == lang;
+								   });
+			if(it != locales.end()) {
+				it->second.push_back(std::move(data_path));
+			} else {
+				Utils::MakeDirectory(EPRO_TEXT("./config/languages/") + langpath);
+				locales.emplace_back(std::move(langpath), std::vector<epro::path_string>{ std::move(data_path) });
+				gSettings.cbCurrentLocale->addItem(BufferIO::DecodeUTF8(repo->language).data());
+			}
+		}
+	}
+	if(refresh_db && is_building) {
+		if(!is_siding)
+			deckBuilder.RefreshCurrentDeck();
+		if(deckBuilder.results.size())
+			deckBuilder.StartFilter(true);
+	}
+	if(gRepoManager->GetUpdatingReposNumber() == 0) {
+		gdeckManager->StopDummyLoading();
+		ReloadElementsStrings();
+	}
+}
+void Game::UpdateRepoInfo(const GitRepo* repo, RepoGui* grepo) {
+	if(repo->history.error.size()) {
+		ErrorLog("The repo {} couldn't be cloned", repo->url);
+		ErrorLog("Error: {}", repo->history.error);
+		grepo->history_button1->setText(gDataManager->GetSysString(1434).data());
+		defaultStrings.emplace_back(grepo->history_button1, 1434);
+		grepo->history_button1->setEnabled(true);
+		grepo->history_button2->setText(gDataManager->GetSysString(1434).data());
+		defaultStrings.emplace_back(grepo->history_button2, 1434);
+		grepo->history_button2->setEnabled(true);
+		auto error_string = repo->not_git_repo ? epro::format(gDataManager->GetSysString(1452), BufferIO::DecodeUTF8(repo->repo_path)) :
+															  epro::format(gDataManager->GetSysString(1435), BufferIO::DecodeUTF8(repo->url));
+		grepo->commit_history_full = epro::format(L"{}\n{}",
+												  error_string,
+												  epro::format(gDataManager->GetSysString(1436), BufferIO::DecodeUTF8(repo->history.error))
+		);
+		grepo->commit_history_partial = grepo->commit_history_full;
+		return;
+	}
+	auto get_text = [](const std::vector<std::string>& history) {
+		std::string text;
+		std::for_each(history.begin(), history.end(), [&text](const std::string& n) { if(n.size()) { text.append(n).append(2, '\n'); }});
+		if(text.size())
+			text.erase(text.size() - 2, 2);
+		return BufferIO::DecodeUTF8(text);
+	};
+	grepo->commit_history_full = get_text(repo->history.full_history);
+	if(repo->history.partial_history.size()) {
+		if(repo->history.partial_history.front() == repo->history.full_history.front() && repo->history.partial_history.back() == repo->history.full_history.back()) {
+			grepo->commit_history_partial = grepo->commit_history_full;
+		} else {
+			grepo->commit_history_partial = get_text(repo->history.partial_history);
+		}
+	} else {
+		if(repo->history.warning.size()) {
+			grepo->history_button1->setText(gDataManager->GetSysString(1448).data());
+			defaultStrings.emplace_back(grepo->history_button1, 1448);
+			grepo->history_button2->setText(gDataManager->GetSysString(1448).data());
+			defaultStrings.emplace_back(grepo->history_button2, 1448);
+			grepo->commit_history_partial = epro::format(L"{}\n{}\n\n{}",
+				gDataManager->GetSysString(1449),
+				gDataManager->GetSysString(1450),
+				BufferIO::DecodeUTF8(repo->history.warning));
+		} else {
+			grepo->commit_history_partial.assign(gDataManager->GetSysString(1446).data(), gDataManager->GetSysString(1446).size());
+		}
+	}
+	grepo->history_button1->setEnabled(true);
+	grepo->history_button2->setEnabled(true);
+	if(!repo->is_language) {
+		script_dirs.insert(script_dirs.begin(), Utils::ToPathString(repo->script_path));
+		auto init_script = epro::format(EPRO_TEXT("{}{}"), script_dirs.front(), EPRO_TEXT("init.lua"));
+		if(Utils::FileExists(init_script))
+			init_scripts.push_back(std::move(init_script));
+		auto script_subdirs = Utils::FindSubfolders(Utils::ToPathString(repo->script_path), 2);
+		script_dirs.insert(script_dirs.begin(), std::make_move_iterator(script_subdirs.begin()), std::make_move_iterator(script_subdirs.end()));
+		pic_dirs.insert(pic_dirs.begin(), Utils::ToPathString(repo->pics_path));
+		if(repo->has_core)
+			cores_to_load.insert(cores_to_load.begin(), Utils::ToPathString(repo->core_path));
+		auto data_path = Utils::ToPathString(repo->data_path);
+		auto lflist_path = Utils::ToPathString(repo->lflist_path);
+		if(gdeckManager->LoadLFListSingle(data_path + EPRO_TEXT("lflist.conf")) || gdeckManager->LoadLFListFolder(lflist_path)) {
+			gdeckManager->RefreshLFList();
+			RefreshLFLists();
+		}
+	}
+}
+void Game::LoadServers() {
+	for(auto& _config : { &gGameConfig->user_configs, &gGameConfig->configs }) {
+		auto& config = *_config;
+		auto it = config.find("servers");
+		if(it != config.end() && it->is_array()) {
+			for(auto& obj : *it) {
+				try {
+					ServerInfo tmp_server{};
+					tmp_server.name = BufferIO::DecodeUTF8(obj.at("name").get_ref<std::string&>());
+					tmp_server.address = obj.at("address").get<std::string>();
+					tmp_server.roomaddress = obj.at("roomaddress").get<std::string>();
+					tmp_server.roomlistport = obj.at("roomlistport").get<uint16_t>();
+					tmp_server.duelport = obj.at("duelport").get<uint16_t>();
+					{
+						auto protocolIt = obj.find("roomlistprotocol");
+						if(protocolIt != obj.end() && protocolIt->is_string()) {
+							tmp_server.protocol = ServerInfo::GetProtocol(protocolIt->get_ref<std::string&>());
+						}
+					}
+					int i = serverChoice->addItem(tmp_server.name.data());
+					if(gGameConfig->lastServer == tmp_server.name)
+						serverChoice->setSelected(i);
+					ServerLobby::serversVector.push_back(std::move(tmp_server));
+				}
+				catch(const std::exception& e) {
+					ErrorLog("Exception occurred while parsing server entry: {}", e.what());
+				}
+			}
+		}
+	}
+}
+void Game::ShowCardInfo(uint32_t code, bool resize, imgType type) {
+	static auto prevtype = imgType::ART;
+	if(resize) {
+		//Update the text fields beforehand when resizing so that their horizontal size
+		//is correct when the text is set and is then broken into pieces
+		const auto widthRect = irr::core::recti(Scale(15), 0, Scale(287 * window_scale.X), 10);
+		stInfo->setRelativePosition(widthRect);
+		stDataInfo->setRelativePosition(widthRect);
+		stSetName->setRelativePosition(widthRect);
+		stPasscodeScope->setRelativePosition(widthRect);
+		stText->setRelativePosition(widthRect);
+	}
+	if(code == 0) {
+		ClearCardInfo(0);
+		return;
+	}
+	auto cd = gDataManager->GetCardData(code);
+	if(!cd)
+		ClearCardInfo(0);
+	bool only_texture = !cd;
+	if(showingcard == code) {
+		if(!resize && !cardimagetextureloading)
+			return;
+		only_texture = only_texture || !resize;
+	}
+	int shouldrefresh = -1;
+	auto img = imageManager.GetTextureCard(code, resize ? prevtype : type, false, true, &shouldrefresh);
+	cardimagetextureloading = false;
+	if(shouldrefresh == 2)
+		cardimagetextureloading = true;
+	imgCard->setImage(img);
+	showingcard = code;
+	if(only_texture)
+		return;
+	auto tmp_code = code;
+	if(cd->IsInArtworkOffsetRange())
+		tmp_code = cd->alias;
+	stName->setText(gDataManager->GetName(tmp_code).data());
+	stPasscodeScope->setText(epro::format(L"[{:08}] {}", tmp_code, gDataManager->FormatScope(cd->ot)).data());
+	stSetName->setText(L"");
+	auto setcodes = cd->setcodes;
+	if (cd->alias) {
+		auto data = gDataManager->GetCardData(cd->alias);
+		if(data)
+			setcodes = data->setcodes;
+	}
+	if (setcodes.size()) {
+		stSetName->setText(epro::format(L"{}{}", gDataManager->GetSysString(1329), gDataManager->FormatSetName(setcodes)).data());
+	}
+	if(cd->type & TYPE_MONSTER) {
+		stInfo->setText(epro::format(L"[{}] {} {}", gDataManager->FormatType(cd->type), gDataManager->FormatAttribute(cd->attribute), gDataManager->FormatRace(cd->race)).data());
+		std::wstring text;
+		if(cd->type & TYPE_LINK){
+			if(cd->attack < 0)
+				text.append(epro::format(L"?/LINK {}	  ", cd->level));
+			else
+				text.append(epro::format(L"{}/LINK {}   ", cd->attack, cd->level));
+			text.append(gDataManager->FormatLinkMarker(cd->link_marker));
+		} else {
+			text.append(epro::format(L"[{}{}] ", (cd->type & TYPE_XYZ) ? L"\u2606" : L"\u2605", cd->level));
+			if (cd->attack < 0 && cd->defense < 0)
+				text.append(L"?/?");
+			else if (cd->attack < 0)
+				text.append(epro::format(L"?/{}", cd->defense));
+			else if (cd->defense < 0)
+				text.append(epro::format(L"{}/?", cd->attack));
+			else
+				text.append(epro::format(L"{}/{}", cd->attack, cd->defense));
+		}
+		if(cd->type & TYPE_PENDULUM) {
+			text.append(epro::format(L"   {}/{}", cd->lscale, cd->rscale));
+		}
+		stDataInfo->setText(text.data());
+	} else {
+		if(cd->type & TYPE_SKILL) { // TYPE_SKILL created by hints
+			// Hack: Race encodes the character for now
+			stInfo->setText(epro::format(L"[{}|{}]", gDataManager->FormatRace(cd->race, true), gDataManager->FormatType(cd->type)).data());
+		} else {
+			stInfo->setText(epro::format(L"[{}]", gDataManager->FormatType(cd->type)).data());
+		}
+		if(cd->type & TYPE_LINK) {
+			stDataInfo->setText(epro::format(L"LINK {}   {}", cd->level, gDataManager->FormatLinkMarker(cd->link_marker)).data());
+		} else
+			stDataInfo->setText(L"");
+	}
+	RefreshCardInfoTextPositions();
+	std::wstring englishDesc(gDataManager->GetText(code));
+	std::wstring spanishDesc = GetSpanishCardText(code);
+	if(!spanishDesc.empty()) {
+		stText->setText(spanishDesc.data());
+	} else {
+		stText->setText(englishDesc.data());
+	}
+}
+void Game::RefreshCardInfoTextPositions() {
+	const int xLeft = Scale(15);
+	const int xRight = Scale(287 * window_scale.X);
+	int offset = Scale(37);
+	auto offsetIfVisibleWithContent = [&](irr::gui::IGUIStaticText* st) {
+		if (st->isVisible() && wcscmp(st->getText(), L"")) {
+			st->setRelativePosition(irr::core::recti(xLeft, offset, xRight, offset + st->getTextHeight()));
+			offset += st->getTextHeight();
+		}
+	};
+	offsetIfVisibleWithContent(stInfo);
+	offsetIfVisibleWithContent(stDataInfo);
+	offsetIfVisibleWithContent(stSetName);
+	offsetIfVisibleWithContent(stPasscodeScope);
+	stText->setRelativePosition(irr::core::recti(xLeft, offset, xRight, stText->getParent()->getAbsolutePosition().getHeight() - Scale(1)));
+}
+void Game::ClearCardInfo(int player) {
+	imgCard->setImage(imageManager.tCover[player]);
+	stName->setText(L"");
+	stInfo->setText(L"");
+	stDataInfo->setText(L"");
+	stSetName->setText(L"");
+	stPasscodeScope->setText(L"");
+	stText->setText(L"");
+	cardimagetextureloading = false;
+	showingcard = 0;
+}
+void Game::AddChatMsg(epro::wstringview msg, int player, int type) {
+	for(int i = 7; i > 0; --i) {
+		chatMsg[i].swap(chatMsg[i - 1]);
+		chatTiming[i] = chatTiming[i - 1];
+		chatType[i] = chatType[i - 1];
+	}
+	chatTiming[0] = 1200.0f;
+	chatType[0] = player;
+	epro::wstringview sender = L"";
+	if(type == 0) {
+		gSoundManager->PlaySoundEffect(SoundManager::SFX::CHAT);
+		sender = dInfo.selfnames[player];
+	} else if(type == 1) {
+		gSoundManager->PlaySoundEffect(SoundManager::SFX::CHAT);
+		sender = dInfo.opponames[player];
+	} else if(type == 2) {
+		switch(player) {
+		case 7: //local name
+			sender = ebNickName->getText();
+			break;
+		case 8: //system custom message, no prefix.
+			gSoundManager->PlaySoundEffect(SoundManager::SFX::CHAT);
+			sender = gDataManager->GetSysString(1439);
+			break;
+		case 9: //error message
+			sender = gDataManager->GetSysString(1440);
+			break;
+		default: //from watcher or unknown
+			if(player < 11 || player > 19)
+				sender = gDataManager->GetSysString(1441);
+		}
+	}
+	chatMsg[0] = epro::format(L"{}: {}", sender, msg);
+	lstChat->addItem(chatMsg[0].data());
+}
+void Game::AddChatMsg(epro::wstringview name, epro::wstringview msg, int type) {
+	for(int i = 7; i > 0; --i) {
+		chatMsg[i].swap(chatMsg[i - 1]);
+		chatTiming[i] = chatTiming[i - 1];
+		chatType[i] = chatType[i - 1];
+	}
+	chatTiming[0] = 1200.0f;
+	switch(type) {
+		case STOC_Chat2::PTYPE_DUELIST:
+			chatType[0] = 0;
+			break;
+		case STOC_Chat2::PTYPE_SYSTEM:
+			chatType[0] = 12;
+			break;
+		case STOC_Chat2::PTYPE_SYSTEM_SHOUT:
+			chatType[0] = 16;
+			break;
+		case STOC_Chat2::PTYPE_OBS:
+		case STOC_Chat2::PTYPE_SYSTEM_ERROR:
+		default:
+			chatType[0] = 11;
+	}
+	if(type == STOC_Chat2::PTYPE_DUELIST || type == STOC_Chat2::PTYPE_OBS)
+		chatMsg[0] = epro::format(L"{}: {}", name, msg);
+	else
+		chatMsg[0] = epro::format(L"System: {}", msg);
+	lstChat->addItem(chatMsg[0].data());
+	gSoundManager->PlaySoundEffect(SoundManager::SFX::CHAT);
+}
+void Game::AddLog(epro::wstringview msg, int param) {
+	logParam.push_back(param);
+	lstLog->addItem(msg.data());
+	if(!env->hasFocus(lstLog)) {
+		lstLog->setSelected(-1);
+	}
+	try {
+		std::ofstream logFile("duel.log", std::ios::app);
+		if(logFile.is_open()) {
+			logFile << Utils::ToUTF8IfNeeded(msg) << "\n";
+			logFile.flush();
+		}
+	} catch(...) {}
+}
+void Game::ClearChatMsg() {
+	for(int i = 7; i >= 0; --i) {
+		chatTiming[i] = 0;
+	}
+}
+void Game::AddDebugMsg(epro::stringview msg) {
+	if (gGameConfig->coreLogOutput & CORE_LOG_TO_CHAT)
+		AddChatMsg(BufferIO::DecodeUTF8(msg), 9, 2);
+	if (gGameConfig->coreLogOutput & CORE_LOG_TO_FILE)
+		ErrorLog("{}: {}", BufferIO::EncodeUTF8(gDataManager->GetSysString(1440)), msg);
+}
+void Game::ClearTextures() {
+	matManager.mCard.setTexture(0, 0);
+	imgCard->setImage(imageManager.tCover[0]);
+	btnPSAU->setImage();
+	btnPSDU->setImage();
+	for(int i=0; i<=4; ++i) {
+		btnCardSelect[i]->setImage();
+		btnCardDisplay[i]->setImage();
+	}
+	imageManager.ClearTexture();
+}
+void Game::CloseDuelWindow() {
+	for(auto wit = fadingList.begin(); wit != fadingList.end(); ++wit) {
+		if(wit->isFadein)
+			wit->autoFadeoutFrame = 1;
+	}
+	mTopMenu->setVisible(false);
+	wACMessage->setVisible(false);
+	wANAttribute->setVisible(false);
+	wANCard->setVisible(false);
+	wANNumber->setVisible(false);
+	wANRace->setVisible(false);
+	wCardImg->setVisible(false);
+	wCardSelect->setVisible(false);
+	wCardDisplay->setVisible(false);
+	wCmdMenu->setVisible(false);
+	wFTSelect->setVisible(false);
+	wHand->setVisible(false);
+	wInfos->setVisible(false);
+	wMessage->setVisible(false);
+	wOptions->setVisible(false);
+	wPhase->setVisible(false);
+	wPosSelect->setVisible(false);
+	wQuery->setVisible(false);
+	wReplayControl->setVisible(false);
+	wFileSave->setVisible(false);
+	stHintMsg->setVisible(false);
+	btnSideOK->setVisible(false);
+	btnSideShuffle->setVisible(false);
+	btnSideSort->setVisible(false);
+	btnSideReload->setVisible(false);
+	btnLeaveGame->setVisible(false);
+	btnRestartSingle->setVisible(false);
+	btnSpectatorSwap->setVisible(false);
+	btnChainIgnore->setVisible(false);
+	btnChainAlways->setVisible(false);
+	btnChainWhenAvail->setVisible(false);
+	btnCancelOrFinish->setVisible(false);
+	btnShuffle->setVisible(false);
+	wChat->setVisible(false);
+	lstLog->clear();
+	logParam.clear();
+	lstHostList->clear();
+	DuelClient::hosts.clear();
+	ClearTextures();
+	stName->setText(L"");
+	stInfo->setText(L"");
+	stDataInfo->setText(L"");
+	stSetName->setText(L"");
+	stPasscodeScope->setText(L"");
+	stText->setText(L"");
+	stTip->setText(L"");
+	cardimagetextureloading = false;
+	showingcard = 0;
+	closeDuelWindow = false;
+	closeDoneSignal.Set();
+}
+void Game::PopupMessage(epro::wstringview text, epro::wstringview caption) {
+	std::lock_guard<epro::mutex> lock(popupCheck);
+	queued_msg = text.data();
+	queued_caption = caption.data();
+}
+void Game::PopupSaveWindow(epro::wstringview caption, epro::wstringview text, epro::wstringview hint) {
+	wFileSave->setText(caption.data());
+	ebFileSaveName->setText(text.data());
+	stFileSaveHint->setText(hint.data());
+	PopupElement(wFileSave);
+}
+uint8_t Game::LocalPlayer(uint8_t player) {
+	return dInfo.isFirst ? player : 1 - player;
+}
+void Game::UpdateDuelParam() {
+	ReloadCBDuelRule();
+	for(irr::u32 i = 0; i < cbDuelRule->getItemCount(); ++i) {
+		std::wstring nm(cbDuelRule->getItem(i));
+		if(nm.find(L"2020") != std::wstring::npos) { cbDuelRule->setSelected((irr::s32)i); break; }
+	}
+	cbDuelRule->setEnabled(false);
+	uint64_t flag = 0;
+	for(auto i = 0u; i < sizeofarr(chkCustomRules); ++i) {
+		if(chkCustomRules[i]->isChecked()) {
+			if(i == 19)
+				flag |= DUEL_USE_TRAPS_IN_NEW_CHAIN;
+			else if(i == 20)
+				flag |= DUEL_6_STEP_BATLLE_STEP;
+			else if(i == 21)
+				flag |= DUEL_TRIGGER_WHEN_PRIVATE_KNOWLEDGE;
+			else if(i > 21)
+				flag |= 0x100ULL << (i - 3);
+			else
+				flag |= 0x100ULL << i;
+		}
+	}
+	constexpr uint32_t limits[] = { TYPE_FUSION, TYPE_SYNCHRO, TYPE_XYZ, TYPE_PENDULUM, TYPE_LINK };
+	uint32_t flag2 = 0;
+	for (auto i = 0u; i < sizeofarr(chkTypeLimit); ++i) {
+		if (chkTypeLimit[i]->isChecked()) {
+			flag2 |= limits[i];
+		}
+	}
+	switch (flag) {
+	case DUEL_MODE_SPEED: {
+		cbDuelRule->setSelected(5);
+		if(flag2 == DUEL_MODE_MR5_FORB) {
+			cbDuelRule->removeItem(8);
+			break;
+		}
+	}
+	[[fallthrough]];
+	case DUEL_MODE_RUSH: {
+		cbDuelRule->setSelected(6);
+		if(flag2 == DUEL_MODE_MR5_FORB) {
+			cbDuelRule->removeItem(8);
+			break;
+		}
+	}
+	[[fallthrough]];
+	case DUEL_MODE_GOAT: {
+		cbDuelRule->setSelected(7);
+		if(flag2 == DUEL_MODE_MR1_FORB) {
+			cbDuelRule->removeItem(8);
+			break;
+		}
+	}
+	[[fallthrough]];
+	default:
+		switch(flag & ~DUEL_TCG_SEGOC_NONPUBLIC) {
+	#define CHECK(MR) \
+		case DUEL_MODE_MR##MR:{ \
+			cbDuelRule->setSelected(MR - 1); \
+			if (flag2 == DUEL_MODE_MR##MR##_FORB) { \
+				cbDuelRule->removeItem(8); break; } \
+			} \
+			[[fallthrough]];
+			CHECK(1)
+			CHECK(2)
+			CHECK(3)
+			CHECK(4)
+			CHECK(5)
+	#undef CHECK
+		default: {
+			cbDuelRule->addItem(gDataManager->GetSysString(1630).data());
+			cbDuelRule->setSelected(8);
+			break;
+		}
+		}
+		break;
+	}
+	duel_param = flag;
+	forbiddentypes = flag2;
+}
+void Game::UpdateExtraRules(bool set) {
+	for(auto i = 0u; i < sizeofarr(chkRules); i++)
+		chkRules[i]->setEnabled(true);
+	if(set) {
+		for(auto flag = 1u, i = 0u; i < sizeofarr(chkRules); i++, flag = flag << 1) {
+			chkRules[i]->setChecked(extra_rules & flag);
+		}
+		return;
+	}
+	if(chkRules[0]->isChecked()) {
+		chkRules[1]->setEnabled(false);
+		chkRules[4]->setEnabled(false);
+	}
+	if(chkRules[1]->isChecked()) {
+		chkRules[0]->setEnabled(false);
+		chkRules[4]->setEnabled(false);
+	}
+	if(chkRules[4]->isChecked()) {
+		chkRules[0]->setEnabled(false);
+		chkRules[1]->setEnabled(false);
+	}
+	if(chkRules[5]->isChecked()) {
+		chkRules[6]->setEnabled(false);
+		chkRules[7]->setEnabled(false);
+	}
+	if(chkRules[6]->isChecked()) {
+		chkRules[5]->setEnabled(false);
+		chkRules[7]->setEnabled(false);
+	}
+	if(chkRules[7]->isChecked()) {
+		chkRules[5]->setEnabled(false);
+		chkRules[6]->setEnabled(false);
+	}
+	extra_rules = 0;
+	for(auto flag = 1u, i = 0u; i < sizeofarr(chkRules); i++, flag <<= 1) {
+		if(chkRules[i]->isChecked())
+			extra_rules |= flag;
+	}
+}
+int Game::GetMasterRule(uint64_t param, uint32_t forbidden, int* truerule) {
+	if(truerule)
+		*truerule = 0;
+#define CHECK(MR) case DUEL_MODE_MR##MR:{ if (truerule && forbidden == DUEL_MODE_MR##MR##_FORB) *truerule = MR; break; }
+	switch(param) {
+		CHECK(1)
+		CHECK(2)
+		CHECK(3)
+		CHECK(4)
+		CHECK(5)
+	}
+#undef CHECK
+	if (truerule && !*truerule)
+		*truerule = 6;
+	if ((param & DUEL_PZONE) && (param & DUEL_SEPARATE_PZONE) && (param & DUEL_EMZONE))
+		return 5;
+	else if(param & DUEL_EMZONE)
+		return 4;
+	else if ((param & DUEL_PZONE) && (param & DUEL_SEPARATE_PZONE))
+		return 3;
+	else
+		return 2;
+}
+void Game::ResizePhaseButtons() {
+	if(gGameConfig->alternative_phase_layout) {
+#if EDOPRO_ANDROID
+		wPhase->setRelativePosition(Resize(934, 76, 994, 344));
+#else
+		wPhase->setRelativePosition(Resize(940, 80, 990, 340));
+#endif
+		return;
+	} else if(!gGameConfig->keep_aspect_ratio) {
+		if(dInfo.HasFieldFlag(DUEL_3_COLUMNS_FIELD | DUEL_EMZONE))
+			wPhase->setRelativePosition(Resize(480, 290, 855, 350));
+		else
+			wPhase->setRelativePosition(Resize(480, 310, 855, 330));
+		return;
+	}
+
+	// do some random magic computation to get the buttons to align properly
+	constexpr irr::s32 DEFAULT_X1 = 480;
+	constexpr irr::s32 DEFAULT_X2 = 855;
+	constexpr irr::s32 DEFAULT_WIDTH = DEFAULT_X2 - DEFAULT_X1;
+
+	const auto ratio = (window_size.Height * 1.6f) / static_cast<float>(window_size.Width);
+	const auto total = DEFAULT_WIDTH * (ratio - 1.f) * window_scale.X;
+	const auto offx1 = (1.f / 1.85f) * total;
+	const auto offx2 = total - offx1;
+
+	irr::s32 x1 = static_cast<irr::s32>(std::round(DEFAULT_X1 * window_scale.X - offx1));
+	irr::s32 x2 = static_cast<irr::s32>(std::round(DEFAULT_X2 * window_scale.X + offx2));
+	irr::s32 y1, y2;
+	if(dInfo.HasFieldFlag(DUEL_3_COLUMNS_FIELD | DUEL_EMZONE)) {
+		y1 = static_cast<irr::s32>(std::round(290 * window_scale.Y));
+		y2 = static_cast<irr::s32>(std::round(350 * window_scale.Y));
+	} else {
+		y1 = static_cast<irr::s32>(std::round(310 * window_scale.Y));
+		y2 = static_cast<irr::s32>(std::round(330 * window_scale.Y));
+	}
+	wPhase->setRelativePosition(Scale(x1, y1, x2, y2));
+}
+void Game::SetPhaseButtons(bool visibility) {
+	if(visibility) {
+		btnDP->setVisible(gGameConfig->alternative_phase_layout || btnDP->isSubElement());
+		btnSP->setVisible(gGameConfig->alternative_phase_layout || btnSP->isSubElement());
+		btnM1->setVisible(gGameConfig->alternative_phase_layout || btnM1->isSubElement());
+		btnM2->setVisible(gGameConfig->alternative_phase_layout || btnM2->isSubElement());
+		btnBP->setVisible(gGameConfig->alternative_phase_layout || btnBP->isSubElement());
+		btnEP->setVisible(gGameConfig->alternative_phase_layout || btnEP->isSubElement());
+	}
+
+	// set the phase window to the "default" size so that it's easier to
+	// work with the relative button positions by using non scaled values
+	if(gGameConfig->alternative_phase_layout)
+#if EDOPRO_ANDROID
+		wPhase->setRelativePosition({ 934, 76, 994, 344 });
+#else
+		wPhase->setRelativePosition({ 940, 80, 990, 340 });
+#endif
+	else if(dInfo.HasFieldFlag(DUEL_3_COLUMNS_FIELD | DUEL_EMZONE))
+		wPhase->setRelativePosition({ 480, 290, 855, 350 });
+	else
+		wPhase->setRelativePosition({ 480, 310, 855, 330 });
+
+	auto UpdatePhaseButtons = [&] {
+		if(gGameConfig->alternative_phase_layout) {
+#if EDOPRO_ANDROID
+			btnDP->setRelativePosition({ 0, 0, 56, 26 });
+			btnSP->setRelativePosition({ 0, 38, 56, 64 });
+			btnM1->setRelativePosition({ 0, 76, 56, 102 });
+			btnBP->setRelativePosition({ 0, 114, 56, 140 });
+			btnM2->setRelativePosition({ 0, 152, 56, 178 });
+			btnEP->setRelativePosition({ 0, 190, 56, 216 });
+			btnShuffle->setRelativePosition({ 0, 228, 56, 254 });
+#else
+			btnDP->setRelativePosition({ 0, 0, 50, 20 });
+			btnSP->setRelativePosition({ 0, 40, 50, 60 });
+			btnM1->setRelativePosition({ 0, 80, 50, 100 });
+			btnBP->setRelativePosition({ 0, 120, 50, 140 });
+			btnM2->setRelativePosition({ 0, 160, 50, 180 });
+			btnEP->setRelativePosition({ 0, 200, 50, 220 });
+			btnShuffle->setRelativePosition({ 0, 240, 50, 260 });
+#endif
+			return;
+		}
+		// reset master rule 4 phase button position
+		if(dInfo.HasFieldFlag(DUEL_3_COLUMNS_FIELD)) {
+			if(dInfo.HasFieldFlag(DUEL_EMZONE)) {
+				btnShuffle->setRelativePosition({ 0, 40, 50, 60 });
+				btnDP->setRelativePosition({ 0, 40, 50, 60 });
+				btnSP->setRelativePosition({ 0, 40, 50, 60 });
+				btnM1->setRelativePosition({ 160, 20, 210, 40 });
+				btnBP->setRelativePosition({ 160, 20, 210, 40 });
+				btnM2->setRelativePosition({ 160, 20, 210, 40 });
+				btnEP->setRelativePosition({ 310, 0, 360, 20 });
+				return;
+			}
+			btnShuffle->setRelativePosition({ 65, 0, 115, 20 });
+			btnDP->setRelativePosition({ 65, 0, 115, 20 });
+			btnSP->setRelativePosition({ 65, 0, 115, 20 });
+			btnM1->setRelativePosition({ 130, 0, 180, 20 });
+			btnBP->setRelativePosition({ 195, 0, 245, 20 });
+			btnM2->setRelativePosition({ 195, 0, 245, 20 });
+			btnEP->setRelativePosition({ 260, 0, 310, 20 });
+			return;
+		}
+		btnDP->setRelativePosition({ 0, 0, 50, 20 });
+		btnEP->setRelativePosition({ 320, 0, 370, 20 });
+		btnShuffle->setRelativePosition({ 0, 0, 50, 20 });
+		if(dInfo.HasFieldFlag(DUEL_EMZONE)) {
+			btnSP->setRelativePosition({ 0, 0, 50, 20 });
+			btnM1->setRelativePosition({ 160, 0, 210, 20 });
+			btnBP->setRelativePosition({ 160, 0, 210, 20 });
+			btnM2->setRelativePosition({ 160, 0, 210, 20 });
+			return;
+		}
+		btnSP->setRelativePosition({ 65, 0, 115, 20 });
+		btnM1->setRelativePosition({ 130, 0, 180, 20 });
+		btnBP->setRelativePosition({ 195, 0, 245, 20 });
+		btnM2->setRelativePosition({ 260, 0, 310, 20 });
+	};
+	UpdatePhaseButtons();
+	ResizePhaseButtons();
+}
+void Game::SetMessageWindow() {
+	if(is_building || dInfo.isInDuel) {
+		wMessage->setRelativePosition(ResizeWin(490, 200, 840, 340));
+		wACMessage->setRelativePosition(ResizeWin(490, 240, 840, 300));
+	} else {
+		SetCentered(wMessage);
+		SetCentered(wACMessage);
+	}
+}
+void Game::ResizeCardinfoWindow(bool keep_ratio) {
+	const auto rect = keep_ratio ?
+		ResizeWithCappedWidth(1, 1, 1 + CARD_IMG_WRAPPER_WIDTH, 1 + CARD_IMG_WRAPPER_HEIGHT, CARD_IMG_WRAPPER_ASPECT_RATIO) :
+		Resize(1, 1, 1 + CARD_IMG_WIDTH + 20, 1 + CARD_IMG_HEIGHT + 18);
+	wCardImg->setRelativePosition(rect);
+}
+bool Game::HasFocus(irr::gui::EGUI_ELEMENT_TYPE type) const {
+	irr::gui::IGUIElement* focus = env->getFocus();
+	return focus && focus->hasType(type);
+}
+void Game::RefreshUICoreVersion() {
+	if (coreloaded) {
+		int major, minor;
+		OCG_GetVersion(&major, &minor);
+		auto label = corename.length()
+			? epro::format(gDataManager->GetSysString(2013), major, minor, corename)
+			: epro::format(gDataManager->GetSysString(2010), major, minor);
+		stCoreVersion->setText(label.data());
+	} else {
+		stCoreVersion->setText(L"");
+	}
+	auto w1 = stVersion->getTextWidth();
+	auto w2 = stCoreVersion->getTextWidth();
+	wVersion->setRelativePosition(irr::core::recti(0, 0, Scale(20) + std::max({ Scale(280), w1, w2 }), Scale(135)));
+}
+std::wstring Game::GetLocalizedExpectedCore() {
+	return epro::format(gDataManager->GetSysString(2011), OCG_VERSION_MAJOR, OCG_VERSION_MINOR);
+}
+std::wstring Game::GetLocalizedCompatVersion() {
+	return epro::format(gDataManager->GetSysString(2012), PRO_VERSION >> 12, (PRO_VERSION >> 4) & 0xff, PRO_VERSION & 0xf);
+}
+void Game::ReloadCBSortType() {
+	cbSortType->clear();
+	for (int i = 1370; i <= 1373; i++)
+		cbSortType->addItem(gDataManager->GetSysString(i).data());
+	cbSortType->addItem(L"M\u00E1s reciente");
+}
+void Game::ReloadCBCardType() {
+	cbCardType->clear();
+	cbCardType->addItem(gDataManager->GetSysString(1310).data());
+	cbCardType->addItem(gDataManager->GetSysString(1312).data());
+	cbCardType->addItem(gDataManager->GetSysString(1313).data());
+	cbCardType->addItem(gDataManager->GetSysString(1314).data());
+	cbCardType->addItem(gDataManager->GetSysString(1077).data());
+}
+void Game::ReloadCBCardType2() {
+	cbCardType2->clear();
+	cbCardType2->setEnabled(true);
+	switch (cbCardType->getSelected()) {
+	case 0:
+	case 4:
+		cbCardType2->setEnabled(false);
+		cbCardType2->addItem(gDataManager->GetSysString(1310).data(), 0);
+		break;
+	case 1:
+		cbCardType2->addItem(gDataManager->GetSysString(1080).data(), 0);
+		cbCardType2->addItem(gDataManager->GetSysString(1054).data(), TYPE_MONSTER + TYPE_NORMAL);
+		cbCardType2->addItem(gDataManager->GetSysString(1055).data(), TYPE_MONSTER + TYPE_EFFECT);
+		cbCardType2->addItem(gDataManager->GetSysString(1056).data(), TYPE_MONSTER + TYPE_FUSION);
+		cbCardType2->addItem(gDataManager->GetSysString(1057).data(), TYPE_MONSTER + TYPE_RITUAL);
+		cbCardType2->addItem(gDataManager->GetSysString(1063).data(), TYPE_MONSTER + TYPE_SYNCHRO);
+		cbCardType2->addItem(gDataManager->GetSysString(1073).data(), TYPE_MONSTER + TYPE_XYZ);
+		cbCardType2->addItem(gDataManager->GetSysString(1074).data(), TYPE_MONSTER + TYPE_PENDULUM);
+		cbCardType2->addItem(gDataManager->GetSysString(1076).data(), TYPE_MONSTER + TYPE_LINK);
+		cbCardType2->addItem(gDataManager->GetSysString(1075).data(), TYPE_MONSTER + TYPE_SPSUMMON);
+		cbCardType2->addItem(epro::format(L"{}|{}", gDataManager->GetSysString(1054), gDataManager->GetSysString(1062)).data(), TYPE_MONSTER + TYPE_NORMAL + TYPE_TUNER);
+		cbCardType2->addItem(epro::format(L"{}|{}", gDataManager->GetSysString(1054), gDataManager->GetSysString(1074)).data(), TYPE_MONSTER + TYPE_NORMAL + TYPE_PENDULUM);
+		cbCardType2->addItem(epro::format(L"{}|{}", gDataManager->GetSysString(1063), gDataManager->GetSysString(1062)).data(), TYPE_MONSTER + TYPE_SYNCHRO + TYPE_TUNER);
+		cbCardType2->addItem(gDataManager->GetSysString(1062).data(), TYPE_MONSTER + TYPE_TUNER);
+		cbCardType2->addItem(gDataManager->GetSysString(1061).data(), TYPE_MONSTER + TYPE_GEMINI);
+		cbCardType2->addItem(gDataManager->GetSysString(1060).data(), TYPE_MONSTER + TYPE_UNION);
+		cbCardType2->addItem(gDataManager->GetSysString(1059).data(), TYPE_MONSTER + TYPE_SPIRIT);
+		cbCardType2->addItem(gDataManager->GetSysString(1071).data(), TYPE_MONSTER + TYPE_FLIP);
+		cbCardType2->addItem(gDataManager->GetSysString(1072).data(), TYPE_MONSTER + TYPE_TOON);
+		cbCardType2->addItem(gDataManager->GetSysString(1065).data(), TYPE_MONSTER + TYPE_MAXIMUM);
+		break;
+	case 2:
+		cbCardType2->addItem(gDataManager->GetSysString(1080).data(), 0);
+		cbCardType2->addItem(gDataManager->GetSysString(1054).data(), TYPE_SPELL);
+		cbCardType2->addItem(gDataManager->GetSysString(1066).data(), TYPE_SPELL + TYPE_QUICKPLAY);
+		cbCardType2->addItem(gDataManager->GetSysString(1067).data(), TYPE_SPELL + TYPE_CONTINUOUS);
+		cbCardType2->addItem(gDataManager->GetSysString(1057).data(), TYPE_SPELL + TYPE_RITUAL);
+		cbCardType2->addItem(gDataManager->GetSysString(1068).data(), TYPE_SPELL + TYPE_EQUIP);
+		cbCardType2->addItem(gDataManager->GetSysString(1069).data(), TYPE_SPELL + TYPE_FIELD);
+		cbCardType2->addItem(gDataManager->GetSysString(1076).data(), TYPE_SPELL + TYPE_LINK);
+		break;
+	case 3:
+		cbCardType2->addItem(gDataManager->GetSysString(1080).data(), 0);
+		cbCardType2->addItem(gDataManager->GetSysString(1054).data(), TYPE_TRAP);
+		cbCardType2->addItem(gDataManager->GetSysString(1067).data(), TYPE_TRAP + TYPE_CONTINUOUS);
+		cbCardType2->addItem(gDataManager->GetSysString(1070).data(), TYPE_TRAP + TYPE_COUNTER);
+		break;
+	}
+}
+void Game::ReloadCBLimit() {
+	bool white = deckBuilder.filterList && deckBuilder.filterList->whitelist;
+	cbLimit->clear();
+	cbLimit->addItem(gDataManager->GetSysString(white ? 1269 : 1310).data(), DeckBuilder::LIMITATION_FILTER_NONE);
+	cbLimit->addItem(gDataManager->GetSysString(1316).data(), DeckBuilder::LIMITATION_FILTER_BANNED);
+	cbLimit->addItem(gDataManager->GetSysString(1317).data(), DeckBuilder::LIMITATION_FILTER_LIMITED);
+	cbLimit->addItem(gDataManager->GetSysString(1318).data(), DeckBuilder::LIMITATION_FILTER_SEMI_LIMITED);
+	cbLimit->addItem(gDataManager->GetSysString(1320).data(), DeckBuilder::LIMITATION_FILTER_UNLIMITED);
+	if(!white) {
+		chkAnime->setEnabled(true);
+		cbLimit->addItem(gDataManager->GetSysString(1900).data(), DeckBuilder::LIMITATION_FILTER_OCG);
+		cbLimit->addItem(gDataManager->GetSysString(1901).data(), DeckBuilder::LIMITATION_FILTER_TCG);
+		cbLimit->addItem(gDataManager->GetSysString(1902).data(), DeckBuilder::LIMITATION_FILTER_TCG_OCG);
+		cbLimit->addItem(gDataManager->GetSysString(1903).data(), DeckBuilder::LIMITATION_FILTER_PRERELEASE);
+		cbLimit->addItem(gDataManager->GetSysString(1910).data(), DeckBuilder::LIMITATION_FILTER_SPEED);
+		cbLimit->addItem(gDataManager->GetSysString(1911).data(), DeckBuilder::LIMITATION_FILTER_RUSH);
+		cbLimit->addItem(gDataManager->GetSysString(1912).data(), DeckBuilder::LIMITATION_FILTER_LEGEND);
+		if(chkAnime->isChecked()) {
+			cbLimit->addItem(gDataManager->GetSysString(1265).data(), DeckBuilder::LIMITATION_FILTER_ANIME);
+			cbLimit->addItem(gDataManager->GetSysString(1266).data(), DeckBuilder::LIMITATION_FILTER_ILLEGAL);
+			cbLimit->addItem(gDataManager->GetSysString(1267).data(), DeckBuilder::LIMITATION_FILTER_VIDEOGAME);
+			cbLimit->addItem(gDataManager->GetSysString(1268).data(), DeckBuilder::LIMITATION_FILTER_CUSTOM);
+		}
+	} else {
+		chkAnime->setEnabled(false);
+		cbLimit->addItem(gDataManager->GetSysString(1912).data(), DeckBuilder::LIMITATION_FILTER_LEGEND);
+		cbLimit->addItem(gDataManager->GetSysString(1266).data(), DeckBuilder::LIMITATION_FILTER_ILLEGAL);
+		cbLimit->addItem(gDataManager->GetSysString(1903).data(), DeckBuilder::LIMITATION_FILTER_PRERELEASE);
+		cbLimit->addItem(gDataManager->GetSysString(1310).data(), DeckBuilder::LIMITATION_FILTER_ALL);
+	}
+}
+void Game::ReloadCBAttribute() {
+	cbAttribute->clear();
+	cbAttribute->addItem(gDataManager->GetSysString(1310).data(), 0);
+	for (uint32_t filter = 0x1, i = 1010; filter <= ATTRIBUTE_DIVINE; filter <<= 1, i++)
+		cbAttribute->addItem(gDataManager->GetSysString(i).data(), filter);
+}
+void Game::ReloadCBRace() {
+	cbRace->clear();
+	cbRace->addItem(gDataManager->GetSysString(1310).data(), 0);
+	//currently corresponding to RACE_GALAXY
+	static constexpr auto CURRENTLY_KNOWN_RACES = 32;
+	uint32_t i = 0;
+	for(; i < CURRENTLY_KNOWN_RACES; ++i)
+		cbRace->addItem(gDataManager->GetSysString(gDataManager->GetRaceStringIndex(i)).data(), i + 1);
+	for(; i < 64; ++i) {
+		auto idx = gDataManager->GetRaceStringIndex(i);
+		if(gDataManager->HasSysString(idx))
+			cbRace->addItem(gDataManager->GetSysString(idx).data(), i + 1);
+	}
+}
+void Game::ReloadCBFilterRule() {
+	cbFilterRule->clear();
+	cbFilterRule->addItem(epro::format(L"[{}]", gDataManager->GetSysString(1225)).data());
+	for (auto i = 1900; i <= 1904; ++i)
+		cbFilterRule->addItem(gDataManager->GetSysString(i).data());
+}
+void Game::ReloadCBDuelRule(irr::gui::IGUIComboBox* cb) {
+	if (!cb) cb = cbDuelRule;
+	cb->clear();
+	cb->addItem(gDataManager->GetSysString(1260).data());
+	cb->addItem(gDataManager->GetSysString(1261).data());
+	cb->addItem(gDataManager->GetSysString(1262).data());
+	cb->addItem(gDataManager->GetSysString(1263).data());
+	cb->addItem(gDataManager->GetSysString(1264).data());
+	cb->addItem(gDataManager->GetSysString(1258).data());
+	cb->addItem(gDataManager->GetSysString(1259).data());
+	cb->addItem(gDataManager->GetSysString(1248).data());
+}
+void Game::ReloadCBRule() {
+	cbRule->clear();
+	for (auto i = 1900; i <= 1904; ++i)
+		cbRule->addItem(gDataManager->GetSysString(i).data());
+}
+void Game::ReloadCBCurrentSkin() {
+	gSettings.cbCurrentSkin->clear();
+	int selectedSkin = gSettings.cbCurrentSkin->addItem(gDataManager->GetSysString(2065).data());
+	for(const auto& skin : skinSystem->listSkins()) {
+		auto itemIndex = gSettings.cbCurrentSkin->addItem(Utils::ToUnicodeIfNeeded(skin).data());
+		if (gGameConfig->skin == skin)
+			selectedSkin = itemIndex;
+	}
+	gSettings.cbCurrentSkin->setSelected(selectedSkin);
+}
+void Game::ReloadCBCoreLogOutput() {
+	gSettings.cbCoreLogOutput->clear();
+	for (uint32_t i = CORE_LOG_NONE; i <= 3; i++) {
+		auto itemIndex = gSettings.cbCoreLogOutput->addItem(gDataManager->GetSysString(2000 + i).data(), i);
+		if (gGameConfig->coreLogOutput == i) {
+			gSettings.cbCoreLogOutput->setSelected(itemIndex);
+		}
+	}
+}
+void Game::ReloadCBVsync() {
+	gSettings.cbVSync->clear();
+	auto max = 12118;
+#if (IRRLICHT_VERSION_MAJOR==1 && IRRLICHT_VERSION_MINOR==9) && EDOPRO_WINDOWS
+	const auto type = driver->getDriverType();
+	if(type == irr::video::EDT_DIRECT3D9 || type == irr::video::EDT_DIRECT3D9_ON_12)
+#endif
+		max = 12115;
+	for(int i = 12114; i <= max; ++i)
+		gSettings.cbVSync->addItem(gDataManager->GetSysString(i).data());
+}
+void Game::ReloadElementsStrings() {
+	ShowCardInfo(showingcard, true);
+
+	for(auto& elem : defaultStrings) {
+		elem.first->setText(gDataManager->GetSysString(elem.second).data());
+	}
+
+	size_t nullLFlist = gdeckManager->_lfList.size() - 1;
+	gdeckManager->_lfList[nullLFlist].listName = gDataManager->GetSysString(1442).data();
+	auto prev = cbDBLFList->getSelected();
+	cbDBLFList->removeItem(static_cast<irr::u32>(nullLFlist));
+	cbDBLFList->addItem(gdeckManager->_lfList[nullLFlist].listName.data(), gdeckManager->_lfList[nullLFlist].hash);
+	cbDBLFList->setSelected(prev);
+	prev = cbHostLFList->getSelected();
+	cbHostLFList->removeItem(static_cast<irr::u32>(nullLFlist));
+	cbHostLFList->addItem(gdeckManager->_lfList[nullLFlist].listName.data(), gdeckManager->_lfList[nullLFlist].hash);
+	cbHostLFList->setSelected(prev);
+
+	prev = cbSortType->getSelected();
+	ReloadCBSortType();
+	cbSortType->setSelected(prev);
+
+	prev = cbCardType->getSelected();
+	ReloadCBCardType();
+	cbCardType->setSelected(prev);
+
+	prev = cbCardType2->getSelected();
+	ReloadCBCardType2();
+	cbCardType2->setSelected(prev);
+
+	prev = cbLimit->getSelected();
+	ReloadCBLimit();
+	cbLimit->setSelected(prev);
+
+	prev = cbAttribute->getSelected();
+	ReloadCBAttribute();
+	cbAttribute->setSelected(prev);
+
+	prev = cbRace->getSelected();
+	ReloadCBRace();
+	cbRace->setSelected(prev);
+
+	if(is_building) {
+		btnLeaveGame->setText(gDataManager->GetSysString(1306).data());
+	} else if(!dInfo.isReplay && !dInfo.isSingleMode && dInfo.player_type < (dInfo.team1 + dInfo.team2)) {
+		btnLeaveGame->setText(gDataManager->GetSysString(1351).data());
+	} else if(dInfo.player_type == 7) {
+		btnLeaveGame->setText(gDataManager->GetSysString(1350).data());
+	} else if(dInfo.isSingleMode) {
+		btnLeaveGame->setText(gDataManager->GetSysString(1210).data());
+	}
+
+	prev = cbFilterRule->getSelected();
+	ReloadCBFilterRule();
+	cbFilterRule->setSelected(prev);
+
+	prev = cbDuelRule->getSelected();
+	if (prev >= 7) {
+		UpdateDuelParam();
+	} else {
+		ReloadCBDuelRule();
+	for(irr::u32 i = 0; i < cbDuelRule->getItemCount(); ++i) {
+		std::wstring nm(cbDuelRule->getItem(i));
+		if(nm.find(L"2020") != std::wstring::npos) { cbDuelRule->setSelected((irr::s32)i); break; }
+	}
+	cbDuelRule->setEnabled(false);
+		cbDuelRule->setSelected(prev);
+	}
+
+	prev = cbHandTestDuelRule->getSelected();
+	ReloadCBDuelRule(cbHandTestDuelRule);
+	cbHandTestDuelRule->setSelected(prev);
+
+	prev = cbRule->getSelected();
+	ReloadCBRule();
+	cbRule->setSelected(prev);
+
+	prev = gSettings.cbCoreLogOutput->getSelected();
+	ReloadCBCoreLogOutput();
+	gSettings.cbCoreLogOutput->setSelected(prev);
+
+	prev = gSettings.cbVSync->getSelected();
+	ReloadCBVsync();
+	gSettings.cbVSync->setSelected(prev);
+
+	((irr::gui::CGUICustomTable*)roomListTable)->setColumnText(1, gDataManager->GetSysString(1225).data());
+	((irr::gui::CGUICustomTable*)roomListTable)->setColumnText(2, gDataManager->GetSysString(1227).data());
+	((irr::gui::CGUICustomTable*)roomListTable)->setColumnText(3, gDataManager->GetSysString(1236).data());
+	((irr::gui::CGUICustomTable*)roomListTable)->setColumnText(4, gDataManager->GetSysString(1226).data());
+	((irr::gui::CGUICustomTable*)roomListTable)->setColumnText(5, gDataManager->GetSysString(2030).data());
+	((irr::gui::CGUICustomTable*)roomListTable)->setColumnText(6, gDataManager->GetSysString(2024).data());
+	((irr::gui::CGUICustomTable*)roomListTable)->setColumnText(7, gDataManager->GetSysString(1988).data());
+	roomListTable->setColumnWidth(0, roomListTable->getColumnWidth(0));
+
+	mTopMenu->setItemText(0, gDataManager->GetSysString(2045).data()); //mRepositoriesInfo
+	mTopMenu->setItemText(1, gDataManager->GetSysString(1970).data()); //mAbout
+	mTopMenu->setItemText(2, gDataManager->GetSysString(2040).data()); //mVersion
+	RefreshUICoreVersion();
+	stExpectedCoreVersion->setText(GetLocalizedExpectedCore().data());
+	stCompatVersion->setText(GetLocalizedCompatVersion().data());
+
+#define TYPECHK(id,stringid) chkTypeLimit[id]->setText(epro::sprintf(gDataManager->GetSysString(1627), gDataManager->GetSysString(stringid)).data());
+	TYPECHK(0, 1056);
+	TYPECHK(1, 1063);
+	TYPECHK(2, 1073);
+	TYPECHK(3, 1074);
+	TYPECHK(4, 1076);
+#undef TYPECHK
+
+	ReloadCBCurrentSkin();
+}
+void Game::ResizeRoomListScreen() {
+	if(!wRoomListPlaceholder)
+		return;
+	const int W = window_size.Width;
+	const int H = window_size.Height;
+	wRoomListPlaceholder->setRelativePosition(irr::core::recti(0, 0, W, H));
+
+	// Top Nav Bar space allocation (48px)
+	const int navH = Scale(48);
+	const int padX = std::max(12, (int)(W * 0.015f));
+	const int padY = std::max(8, (int)(H * 0.012f));
+	const int gap = std::max(8, (int)(W * 0.008f));
+	const int innerPad = Scale(10);
+
+	// Título y subtítulo descriptivo alineados a la izquierda (mismo estilo que Lobby y Aventura)
+	const int titleY = navH + padY;
+	const int titleH = Scale(24);
+	const int descH = Scale(18);
+	if(stRoomListTitle)
+		stRoomListTitle->setRelativePosition(irr::core::recti(padX, titleY, W - padX, titleY + titleH));
+	if(stRoomListDesc)
+		stRoomListDesc->setRelativePosition(irr::core::recti(padX, titleY + titleH, W - padX, titleY + titleH + descH));
+
+	const int panelsY = titleY + titleH + descH + Scale(6);
+	const int rowH = Scale(24);
+	const int rowGap = Scale(6);
+	const int topH = innerPad + 3 * rowH + 2 * rowGap + innerPad;
+
+	// Ancho disponible para Bloque 1 y Bloque 2 a pantalla completa
+	const int blocksAvailW = W - 2 * padX - gap;
+	const int b1W = std::max(Scale(230), (int)(blocksAvailW * 0.30f));
+	const int b1X = padX;
+	const int b2X = b1X + b1W + gap;
+	const int b2W = (W - padX) - b2X;
+
+	// Bloque 1 (Izquierda): Servidor + Usuario
+	if(pnlRoomBlock1)
+		pnlRoomBlock1->setRelativePosition(irr::core::recti(b1X, panelsY, b1X + b1W, panelsY + topH));
+	const int b1InnerX = b1X + innerPad;
+	const int b1LblW = Scale(66);
+	const int b1InputX = b1InnerX + b1LblW + Scale(6);
+	const int b1InputEnd = b1X + b1W - innerPad;
+	const int b1Row1Y = panelsY + innerPad + Scale(6);
+	const int b1Row2Y = b1Row1Y + Scale(34);
+	if(stRoomServerLbl)
+		stRoomServerLbl->setRelativePosition(irr::core::recti(b1InnerX, b1Row1Y + Scale(3), b1InnerX + b1LblW, b1Row1Y + Scale(25)));
+	if(serverChoice)
+		serverChoice->setRelativePosition(irr::core::recti(b1InputX, b1Row1Y, b1InputEnd, b1Row1Y + Scale(26)));
+	if(stRoomUserLbl)
+		stRoomUserLbl->setRelativePosition(irr::core::recti(b1InnerX, b1Row2Y + Scale(3), b1InnerX + b1LblW, b1Row2Y + Scale(25)));
+	if(ebNickNameOnline)
+		ebNickNameOnline->setRelativePosition(irr::core::recti(b1InputX, b1Row2Y, b1InputEnd, b1Row2Y + Scale(26)));
+
+	// Bloque 2 (Centro-Derecha): Selects más cortos + Equipos + Filtro + Checkboxes
+	if(pnlRoomBlock2)
+		pnlRoomBlock2->setRelativePosition(irr::core::recti(b2X, panelsY, b2X + b2W, panelsY + topH));
+	const int bx = b2X + innerPad;
+	const int bw = b2W - 2 * innerPad;
+	const int by = panelsY + innerPad;
+	const int yRow1 = by;
+	const int yRow2 = by + rowH + rowGap;
+	const int yRow3 = by + 2 * (rowH + rowGap);
+
+	// Selects más cortos (40% del ancho del bloque en vez de 52%)
+	const int left2W = std::max(Scale(210), (int)(bw * 0.40f));
+	if(cbFilterRule)
+		cbFilterRule->setRelativePosition(irr::core::recti(bx, yRow1, bx + left2W, yRow1 + rowH));
+	if(cbFilterBanlist)
+		cbFilterBanlist->setRelativePosition(irr::core::recti(bx, yRow3, bx + left2W, yRow3 + rowH));
+
+	// Fila 2 alineada exactamente al mismo ancho left2W: [0] vs. [0] Mejor de [0] [Relay]
+	const int sp = Scale(4);
+	const int numW = Scale(28);
+	const int vsW = Scale(24);
+	const int bestW = Scale(58);
+	int cx = bx;
+	if(ebOnlineTeam1)
+		ebOnlineTeam1->setRelativePosition(irr::core::recti(cx, yRow2, cx + numW, yRow2 + rowH));
+	cx += numW + sp;
+	if(stVersus)
+		stVersus->setRelativePosition(irr::core::recti(cx, yRow2, cx + vsW, yRow2 + rowH));
+	cx += vsW + sp;
+	if(ebOnlineTeam2)
+		ebOnlineTeam2->setRelativePosition(irr::core::recti(cx, yRow2, cx + numW, yRow2 + rowH));
+	cx += numW + sp;
+	if(stBestof)
+		stBestof->setRelativePosition(irr::core::recti(cx, yRow2, cx + bestW, yRow2 + rowH));
+	cx += bestW + sp;
+	if(ebOnlineBestOf)
+		ebOnlineBestOf->setRelativePosition(irr::core::recti(cx, yRow2, cx + numW, yRow2 + rowH));
+	cx += numW + sp;
+	if(btnFilterRelayMode)
+		btnFilterRelayMode->setRelativePosition(irr::core::recti(cx, yRow2, bx + left2W, yRow2 + rowH));
+
+	// Columna derecha dentro del Bloque 2: Filtro + Checkboxes
+	const int right2X = bx + left2W + Scale(16);
+	const int right2End = bx + bw;
+	const int filterLblW = Scale(48);
+	if(ebRoomNameText)
+		ebRoomNameText->setRelativePosition(irr::core::recti(right2X, yRow1 + Scale(2), right2X + filterLblW, yRow1 + rowH));
+	if(ebRoomName)
+		ebRoomName->setRelativePosition(irr::core::recti(right2X + filterLblW + Scale(4), yRow1, right2End, yRow1 + rowH));
+	if(chkShowPassword)
+		chkShowPassword->setRelativePosition(irr::core::recti(right2X, yRow2, right2End, yRow2 + rowH));
+	if(chkShowActiveRooms)
+		chkShowActiveRooms->setRelativePosition(irr::core::recti(right2X, yRow3, right2End, yRow3 + rowH));
+
+	// Botones de acción inferiores en orden: Actualizar, Crear Sala, Unirse, Volver al Menú
+	const int bottomBtnH = Scale(38);
+	const int bottomBtnY = H - padY - bottomBtnH;
+	const int btnGap = Scale(12);
+	const int totalBtnsW = W - 2 * padX;
+	const int btnW = (totalBtnsW - 3 * btnGap) / 4;
+
+	auto setupActionBtn = [&](irr::gui::IGUIButton* b, int idx, const wchar_t* label) {
+		if(!b) return;
+		int x0 = padX + idx * (btnW + btnGap);
+		b->setRelativePosition(irr::core::recti(x0, bottomBtnY, x0 + btnW, bottomBtnY + bottomBtnH));
+		b->setAlignment(irr::gui::EGUIA_UPPERLEFT, irr::gui::EGUIA_UPPERLEFT, irr::gui::EGUIA_UPPERLEFT, irr::gui::EGUIA_UPPERLEFT);
+		if(label) b->setText(label);
+		if(tFlatBtnDark) {
+			b->setImage(tFlatBtnDark);
+			b->setPressedImage(tFlatBtnDark);
+			b->setScaleImage(true);
+			b->setUseAlphaChannel(true);
+		}
+		b->setDrawBorder(false);
+		if(loginUiFont) b->setOverrideFont(loginUiFont);
+	};
+
+	setupActionBtn(btnLanRefresh2, 0, L"Actualizar");
+	setupActionBtn(btnCreateHost2, 1, L"Crear Sala");
+	setupActionBtn(btnJoinHost2, 2, L"Unirse");
+	setupActionBtn(btnJoinCancel2, 3, L"Volver al Men\u00FA");
+
+	// Tabla de salas debajo de los bloques y sobre los botones inferiores
+	const int tableTop = panelsY + topH + Scale(8);
+	const int tableBottom = bottomBtnY - Scale(8);
+	if(roomListTable)
+		roomListTable->setRelativePosition(irr::core::recti(padX, tableTop, W - padX, tableBottom));
+
+	ApplyRoomSelectFont(serverChoice);
+	ApplyRoomSelectFont(cbFilterRule);
+	ApplyRoomSelectFont(cbFilterBanlist);
+}
+void Game::LayoutHostPrepareChildren() {
+	if(!wHostPrepare) return;
+	wHostPrepare->setText(L"");
+	for(int i = 0; i < 6; ++i) {
+		if(imgHostPrepVip[i]) imgHostPrepVip[i]->setVisible(false);
+	}
+	const auto rect = wHostPrepare->getRelativePosition();
+	const int w = rect.getWidth();
+	const int h = rect.getHeight();
+	if(w <= 0 || h <= 0) return;
+	auto sx = [&](int x) -> irr::s32 { return (irr::s32)(x * (w / 928.0f)); };
+	auto sy = [&](int y) -> irr::s32 { return (irr::s32)(y * (h / 596.0f)); };
+	if(stHostPrepTitle) stHostPrepTitle->setRelativePosition({ sx(15), sy(22), sx(913), sy(46) });
+	if(pnlHostPrepRules) pnlHostPrepRules->setRelativePosition({ sx(15), sy(48), sx(913), sy(198) });
+	if(stHostPrepRule) stHostPrepRule->setRelativePosition({ sx(24), sy(54), sx(314), sy(194) });
+	if(stHostPrepRule2) stHostPrepRule2->setRelativePosition({ sx(322), sy(54), sx(612), sy(194) });
+	if(stHostPrepRule3) stHostPrepRule3->setRelativePosition({ sx(620), sy(54), sx(904), sy(194) });
+	if(stDeckSelect) stDeckSelect->setRelativePosition({ sx(15), sy(212), sx(130), sy(234) });
+	if(cbDeckSelect) cbDeckSelect->setRelativePosition({ sx(135), sy(208), sx(430), sy(236) });
+	if(btnHostPrepReady) btnHostPrepReady->setRelativePosition({ sx(445), sy(208), sx(590), sy(236) });
+	if(btnHostPrepNotReady) btnHostPrepNotReady->setRelativePosition({ sx(445), sy(208), sx(590), sy(236) });
+	if(btnHostPrepStart) btnHostPrepStart->setRelativePosition({ sx(605), sy(208), sx(750), sy(236) });
+	if(btnHostPrepCancel) btnHostPrepCancel->setRelativePosition({ sx(765), sy(208), sx(913), sy(236) });
+	if(stHostPrepTeamLeft) stHostPrepTeamLeft->setRelativePosition({ sx(15), sy(248), sx(455), sy(270) });
+	if(stHostPrepTeamRight) stHostPrepTeamRight->setRelativePosition({ sx(475), sy(248), sx(913), sy(270) });
+	if(stHostPrepOB) stHostPrepOB->setRelativePosition({ sx(450), sy(556), sx(560), sy(580) });
+	if(btnHostPrepDuelist) btnHostPrepDuelist->setRelativePosition({ sx(568), sy(552), sx(678), sy(582) });
+	if(btnHostPrepOB) btnHostPrepOB->setRelativePosition({ sx(686), sy(552), sx(796), sy(582) });
+	if(btnHostPrepWindBot) btnHostPrepWindBot->setRelativePosition({ sx(804), sy(552), sx(913), sy(582) });
+	for(int i = 0; i < dInfo.team1 && i < 6; ++i) {
+		int y = 276 + i * 116;
+		if(btnHostPrepKick[i]) btnHostPrepKick[i]->setRelativePosition({ sx(15), sy(y + 40), sx(37), sy(y + 64) });
+		if(imgHostPrepAvatar[i]) imgHostPrepAvatar[i]->setRelativePosition({ sx(42), sy(y), sx(150), sy(y + 108) });
+		if(stHostPrepDuelist[i]) stHostPrepDuelist[i]->setRelativePosition({ sx(158), sy(y), sx(426), sy(y + 108) });
+		if(imgHostPrepFlag[i]) imgHostPrepFlag[i]->setRelativePosition({ sx(164), sy(y + 6), sx(190), sy(y + 24) });
+		if(stHostPrepName[i]) stHostPrepName[i]->setRelativePosition({ sx(196), sy(y + 4), sx(338), sy(y + 28) });
+		if(imgHostPrepVip[i]) imgHostPrepVip[i]->setRelativePosition({ sx(342), sy(y + 3), sx(422), sy(y + 29) });
+		if(chkHostPrepReady[i]) chkHostPrepReady[i]->setRelativePosition({ sx(432), sy(y + 40), sx(456), sy(y + 64) });
+	}
+	for(int i = dInfo.team1; i < dInfo.team1 + dInfo.team2 && i < 6; ++i) {
+		int rIdx = i - dInfo.team1;
+		int y = 276 + rIdx * 116;
+		if(btnHostPrepKick[i]) btnHostPrepKick[i]->setRelativePosition({ sx(475), sy(y + 40), sx(497), sy(y + 64) });
+		if(imgHostPrepAvatar[i]) imgHostPrepAvatar[i]->setRelativePosition({ sx(502), sy(y), sx(610), sy(y + 108) });
+		if(stHostPrepDuelist[i]) stHostPrepDuelist[i]->setRelativePosition({ sx(618), sy(y), sx(886), sy(y + 108) });
+		if(imgHostPrepFlag[i]) imgHostPrepFlag[i]->setRelativePosition({ sx(624), sy(y + 6), sx(650), sy(y + 24) });
+		if(stHostPrepName[i]) stHostPrepName[i]->setRelativePosition({ sx(656), sy(y + 4), sx(798), sy(y + 28) });
+		if(imgHostPrepVip[i]) imgHostPrepVip[i]->setRelativePosition({ sx(802), sy(y + 3), sx(882), sy(y + 29) });
+		if(chkHostPrepReady[i]) chkHostPrepReady[i]->setRelativePosition({ sx(892), sy(y + 40), sx(916), sy(y + 64) });
+	}
+}
+void Game::OnResize() {
+	env->getRootGUIElement()->setRelativePosition(irr::core::recti(0, 0, window_size.Width, window_size.Height));
+	{
+		const auto waboutcorner = wAbout->getAbsolutePosition().UpperLeftCorner;
+		using std::min;
+		const auto minwidth = min<uint32_t>(window_size.Width - waboutcorner.X,
+											min<uint32_t>(Scale(440), stAbout->getTextWidth() + Scale(10)));
+		const auto minheight = min<uint32_t>(window_size.Height - waboutcorner.Y,
+											 min<uint32_t>(stAbout->getTextHeight() + Scale(10), Scale(690)));
+		stAbout->setRelativePosition(irr::core::recti(10, 10, minwidth, minheight));
+	}
+	ResizeRoomListScreen();
+	if(wAdventureMode)
+		ResizeAdventureMode();
+	if(wStoreMenu)
+		ResizeEconomyScreens();
+	ResizeMainMenuScreen();
+	ResizeTopNavBar();
+	ResizeLoginScreen();
+	wBtnSettings->setRelativePosition(ResizeWin(0, 610, 30, 640));
+	SetCentered(wCommitsLog);
+	SetCentered(updateWindow, false);
+
+	SetCentered(wYdkeManage, false);
+	SetCentered(wHandTest, false);
+
+	wCategories->setRelativePosition(ResizeWin(450, 60, 1000, 270));
+	wLinkMarks->setRelativePosition(ResizeWin(700, 30, 820, 150));
+	stBanlist->setRelativePosition(ResizeWin(10, 9, 100, 29));
+	stDeck->setRelativePosition(ResizeWin(10, 39, 100, 59));
+	stCategory->setRelativePosition(ResizeWin(10, 5, 70, 25));
+	stLimit->setRelativePosition(ResizeWin(205, 5, 280, 25));
+	stAttribute->setRelativePosition(ResizeWin(10, 28, 70, 48));
+	stRace->setRelativePosition(ResizeWin(10, 51, 70, 71));
+	stAttack->setRelativePosition(ResizeWin(205, 28, 280, 48));
+	stDefense->setRelativePosition(ResizeWin(205, 51, 280, 71));
+	stStar->setRelativePosition(ResizeWin(10, 74, 80, 94));
+	stSearch->setRelativePosition(ResizeWin(205, 74, 280, 94));
+	stScale->setRelativePosition(ResizeWin(110, 74, 150, 94));
+
+	wLanWindow->setRelativePosition(ResizeWin(220, 100, 800, 520));
+	SetCentered(wCreateHost, false);
+	wHostPrepare->setRelativePosition(ResizeWin(48, 22, 976, 618));
+	LayoutHostPrepareChildren();
+	if(wHostPrepareR) wHostPrepareR->setVisible(false);
+	if(wHostPrepareL) wHostPrepareL->setVisible(false);
+	wRules->setRelativePosition(ResizeWin(630, 100, 1000, 310));
+	wSinglePlay->setRelativePosition(ResizeWin(220, 100, 800, 520));
+	gBot.window->setRelativePosition(irr::core::vector2di(wHostPrepare->getAbsolutePosition().LowerRightCorner.X, wHostPrepare->getAbsolutePosition().UpperLeftCorner.Y));
+
+	wHand->setRelativePosition(ResizeWin(500, 450, 825, 605));
+	wFTSelect->setRelativePosition(ResizeWin(550, 240, 780, 345));
+	SetMessageWindow();
+	wQuery->setRelativePosition(ResizeWin(490, 200, 840, 340));
+	wOptions->setRelativePosition(ResizeWinFromCenter(0, 0, wOptions->getRelativePosition().getWidth(), wOptions->getRelativePosition().getHeight(), 135));
+	if(!wPosSelect->isVisible()) wPosSelect->setRelativePosition(ResizeWin(310, 180, 970, 440));
+	wCardSelect->setRelativePosition(ResizeWin(300, 65, 1020, 455));
+	wCardDisplay->setRelativePosition(ResizeWin(300, 65, 1020, 455));
+	wANNumber->setRelativePosition(ResizeWin(550, 200, 780, 295));
+	wANCard->setRelativePosition(ResizeWin(430, 170, 840, 370));
+	wANAttribute->setRelativePosition(ResizeWin(500, 200, 830, 285));
+	wANRace->setRelativePosition(ResizeWin(480, 200, 850, 410));
+	wFileSave->setRelativePosition(ResizeWin(510, 200, 820, 320));
+	stHintMsg->setRelativePosition(ResizeWin(500, 60, 820, 90));
+
+	ResizeCardinfoWindow(gGameConfig->keep_cardinfo_aspect_ratio);
+	for(auto& window : repoInfoGui) {
+		window.second.progress2->setRelativePosition(Scale(5, 20 + 15, (300 - 8) * window_scale.X, 20 + 30));
+		window.second.history_button2->setRelativePosition(irr::core::recti(ResizeX(200), 5, ResizeX(300 - 5), Scale(20 + 10)));
+	}
+	stName->setRelativePosition(Scale(10, 10, 287 * window_scale.X, 32));
+
+	auto clearSize = Resize(160, 300 - Scale(7), 260, 325 - Scale(7));
+	auto expandSize = Resize(40, 300 - Scale(7), 140, 325 - Scale(7));
+
+	btnClearLog->setRelativePosition(clearSize);
+	btnExpandLog->setRelativePosition(expandSize);
+
+	btnClearChat->setRelativePosition(clearSize);
+	btnExpandChat->setRelativePosition(expandSize);
+
+	auto lstsSize = Resize(10, 10, infosExpanded ? 1012 : 290, 0);
+	lstsSize.LowerRightCorner.Y = expandSize.UpperLeftCorner.Y - Scale(10);
+
+	lstLog->setRelativePosition(lstsSize);
+	lstChat->setRelativePosition(lstsSize);
+
+	imageManager.ClearTexture(true);
+	btnPSAD->setImage(imageManager.tCover[0]);
+	btnPSDD->setImage(imageManager.tCover[0]);
+
+	ShowCardInfo(showingcard, true);
+
+	tabSystem->setRelativePosition({ {}, tabSystem->getParent()->getAbsolutePosition().getSize() });
+	auto repos_with_min_x = [x=std::min(tabSystem->getSubpanel()->getRelativePosition().getWidth() - 21, Scale(300))](irr::gui::IGUIElement* elem) {
+		auto cur_pos = elem->getRelativePosition();
+		cur_pos.LowerRightCorner.X = x;
+		elem->setRelativePosition(cur_pos);
+	};
+
+	repos_with_min_x(tabSettings.scrSoundVolume);
+	repos_with_min_x(tabSettings.scrMusicVolume);
+	repos_with_min_x(btnTabShowSettings);
+
+	SetCentered(gSettings.window);
+
+	ResizePhaseButtons();
+
+	auto prev = roomListTable->getSelected();
+
+	roomListTable->setRelativePosition(irr::core::recti(ResizeX(1), chkShowActiveRooms->getRelativePosition().LowerRightCorner.Y + ResizeY(10), ResizeX(1024 - 2), btnLanRefresh2->getRelativePosition().UpperLeftCorner.Y - ResizeY(25)));
+	roomListTable->setColumnWidth(0, window_scale.X * Scale(30));  // lock
+	roomListTable->setColumnWidth(1, window_scale.X * Scale(110)); // Allowed Cards:
+	roomListTable->setColumnWidth(2, window_scale.X * Scale(150)); // Duel Mode:
+	roomListTable->setColumnWidth(3, window_scale.X * Scale(50));  // Master Rule
+	roomListTable->setColumnWidth(4, window_scale.X * Scale(130)); // Forbidden List:
+	roomListTable->setColumnWidth(5, window_scale.X * Scale(115)); // Players:
+	roomListTable->setColumnWidth(6, window_scale.X * Scale(355)); // Notes:
+	roomListTable->setColumnWidth(7, window_scale.X * Scale(60));  // Status
+	roomListTable->addRow(roomListTable->getRowCount());
+	roomListTable->removeRow(roomListTable->getRowCount() - 1);
+	roomListTable->setSelected(prev);
+}
+irr::core::recti Game::Resize(irr::s32 x, irr::s32 y, irr::s32 x2, irr::s32 y2) const {
+	x = x * window_scale.X;
+	y = y * window_scale.Y;
+	x2 = x2 * window_scale.X;
+	y2 = y2 * window_scale.Y;
+	return Scale(x, y, x2, y2);
+}
+irr::core::recti Game::Resize(irr::s32 x, irr::s32 y, irr::s32 x2, irr::s32 y2, irr::s32 dx, irr::s32 dy, irr::s32 dx2, irr::s32 dy2) const {
+	x = x * window_scale.X + dx;
+	y = y * window_scale.Y + dy;
+	x2 = x2 * window_scale.X + dx2;
+	y2 = y2 * window_scale.Y + dy2;
+	return Scale(x, y, x2, y2);
+}
+irr::core::vector2di Game::Resize(irr::s32 x, irr::s32 y, bool reverse) const {
+	if(reverse) {
+		x = (x / window_scale.X) / gGameConfig->dpi_scale;
+		y = (y / window_scale.Y) / gGameConfig->dpi_scale;
+	} else {
+		x = x * window_scale.X * gGameConfig->dpi_scale;
+		y = y * window_scale.Y * gGameConfig->dpi_scale;
+	}
+	return { x, y };
+}
+
+// Resizes the bounds and caps the width if necessary to maintain the provided targetAspectRatio.
+// This prevents the GUI element from appearing too wide if its width is overproportional.
+irr::core::recti Game::ResizeWithCappedWidth(irr::s32 x, irr::s32 y, irr::s32 x2, irr::s32 y2, float targetAspectRatio, bool scale) const {
+	x *= window_scale.X;
+	y *= window_scale.Y;
+	x2 *= window_scale.X;
+	y2 *= window_scale.Y;
+
+	const auto dx = x2 - x;
+	const auto dy = y2 - y;
+	const auto incx = static_cast<irr::s32>(dy * targetAspectRatio);
+	if(dx > incx) {
+		x2 = x + incx;
+	} /* else {
+		y2 = y + dx / targetAspectRatio;
+	} */ // This commented out part is left in case it is ever necessary to adjust the height too to maintain the aspect ratio.
+
+	return scale ? Scale(x, y, x2, y2) : irr::core::recti{ x, y, x2, y2 };
+}
+
+irr::core::recti Game::ResizeWin(irr::s32 x, irr::s32 y, irr::s32 x2, irr::s32 y2, bool chat) const {
+	irr::s32 sx = x2 - x;
+	irr::s32 sy = y2 - y;
+	if(chat) {
+		y = window_size.Height - sy;
+		x2 = window_size.Width;
+		y2 = y + sy;
+		return Scale(x, y, x2, y2);
+	}
+	x = (x + sx / 2) * window_scale.X - sx / 2;
+	y = (y + sy / 2) * window_scale.Y - sy / 2;
+	x2 = sx + x;
+	y2 = sy + y;
+	return Scale(x, y, x2, y2);
+}
+void Game::SetCentered(irr::gui::IGUIElement* elem, bool use_offset) const {
+	if(use_offset && (is_building || dInfo.isInDuel))
+		elem->setRelativePosition(ResizeWinFromCenter(0, 0, elem->getRelativePosition().getWidth(), elem->getRelativePosition().getHeight(), Scale(155)));
+	else
+		elem->setRelativePosition(ResizeWinFromCenter(0, 0, elem->getRelativePosition().getWidth(), elem->getRelativePosition().getHeight()));
+}
+irr::core::recti Game::ResizeElem(irr::s32 x, irr::s32 y, irr::s32 x2, irr::s32 y2, bool scale) const {
+	irr::s32 sx = x2 - x;
+	irr::s32 sy = y2 - y;
+	x = (x + sx / 2 - 100) * window_scale.X - sx / 2 + 100;
+	y = y * window_scale.Y;
+	x2 = sx + x;
+	y2 = sy + y;
+	return scale ? Scale(x, y, x2, y2) : irr::core::recti{x, y, x2, y2};
+}
+irr::core::recti Game::ResizePhaseHint(irr::s32 x, irr::s32 y, irr::s32 x2, irr::s32 y2, irr::s32 width) const {
+	auto res = Resize(x, y, x2, y2);
+	res.UpperLeftCorner.X -= width / 2;
+	return res;
+}
+irr::core::recti Game::ResizeWinFromCenter(irr::s32 x, irr::s32 y, irr::s32 x2, irr::s32 y2, irr::s32 xoff, irr::s32 yoff) const {
+	auto size = driver->getScreenSize();
+	irr::core::recti rect(0, 0, size.Width, size.Height);
+	auto center = rect.getCenter();
+	irr::core::dimension2du sizes((x + x2) / 2, (y + y2) / 2);
+	return irr::core::recti((center.X - sizes.Width) + xoff, center.Y - sizes.Height + yoff, center.X + sizes.Width + xoff, center.Y + sizes.Height + yoff);
+}
+void Game::ValidateName(irr::gui::IGUIElement* obj) {
+	std::wstring text = obj->getText();
+	const auto oldsize = text.size();
+	static constexpr wchar_t chars[] = LR"(<>:"/\|?*)";
+	for(auto& forbid : chars)
+		text.erase(std::remove(text.begin(), text.end(), forbid), text.end());
+	if(text.size() != oldsize)
+		obj->setText(text.data());
+}
+epro::path_string Game::FindScript(epro::path_stringview name, irr::io::IReadFile** retarchive) {
+	for(auto& path : script_dirs) {
+		if(path == EPRO_TEXT("archives")) {
+			if(auto tmp = Utils::FindFileInArchives(EPRO_TEXT("script/"), name)) {
+				if(retarchive)
+					*retarchive = tmp;
+				else
+					tmp->drop();
+				return path;
+			}
+		} else {
+			auto tmp = path + name.data();
+			if(Utils::FileExists(tmp))
+				return tmp;
+		}
+	}
+	if(Utils::FileExists(name))
+		return name.data();
+	return EPRO_TEXT("");
+}
+static inline void seek(irr::io::IReadFile& file) { file.seek(0); }
+static inline void seek(FileStream& file) { file.seekg(0); }
+std::vector<char> Game::FindAndReadScript(epro::stringview name) {
+	irr::io::IReadFile* tmp{ nullptr };
+	auto path = FindScript(Utils::ToPathString(name), &tmp);
+	return ReadScript(path, tmp);
+}
+std::vector<char> Game::ReadScript(epro::path_stringview path, irr::io::IReadFile* archive) {
+	auto SkipBom = [](auto& stream) -> auto& {
+		char bom[3]{};
+		stream.read(bom, 3);
+		if(bom[0] != '\xEF' || bom[1] != '\xBB' || bom[2] != '\xBF')
+			seek(stream);
+		return stream;
+	};
+	if(archive) {
+		SkipBom(*archive);
+		std::vector<char> buffer(archive->getSize() - archive->getPos());
+		if(archive->read(buffer.data(), buffer.size()) != buffer.size())
+			buffer.clear();
+		archive->drop();
+		return buffer;
+	}
+	if(path.empty())
+		return {};
+	FileStream script{ path.data(), FileStream::in | FileStream::binary };
+	if(!script.fail())
+		return { std::istreambuf_iterator<char>(SkipBom(script)), std::istreambuf_iterator<char>() };
+	return {};
+}
+bool Game::LoadScript(OCG_Duel pduel, epro::stringview script_name) {
+	auto buf = FindAndReadScript(script_name);
+	return buf.size() && OCG_LoadScript(pduel, buf.data(), static_cast<uint32_t>(buf.size()), script_name.data());
+}
+OCG_Duel Game::SetupDuel(OCG_DuelOptions opts) {
+	opts.cardReader = DataManager::CardReader;
+	opts.payload1 = gDataManager;
+	opts.scriptReader = ScriptReader;
+	opts.payload2 = this;
+	opts.logHandler = MessageHandler;
+	opts.payload3 = this;
+	opts.enableUnsafeLibraries = 1;
+	OCG_Duel pduel = nullptr;
+	OCG_CreateDuel(&pduel, &opts);
+	LoadScript(pduel, "constant.lua");
+	LoadScript(pduel, "utility.lua");
+	for(const auto& script : init_scripts) {
+		auto buf = ReadScript(script);
+		if(buf.size())
+			OCG_LoadScript(pduel, buf.data(), static_cast<uint32_t>(buf.size()), Utils::ToUTF8IfNeeded(script).data());
+	}
+	return pduel;
+}
+int Game::ScriptReader(void* payload, OCG_Duel duel, const char* name) {
+	return static_cast<Game*>(payload)->LoadScript(duel, name);
+}
+void Game::MessageHandler(void* payload, const char* string, int type) {
+	Game* game = static_cast<Game*>(payload);
+	std::stringstream ss(string);
+	std::string str;
+	while(std::getline(ss, str)) {
+		auto pos = str.find('\r');
+		if(str.size() && pos != std::string::npos)
+			str.erase(pos);
+		if(!game->dInfo.isReplay)
+			game->AddDebugMsg(str);
+		if(type > 1)
+			epro::print("{}\n", str);
+	}
+}
+void Game::UpdateDownloadBar(int percentage, int cur, int tot, const char* filename, bool is_new, void* payload) {
+	Game* game = static_cast<Game*>(payload);
+	std::lock_guard<epro::mutex> lk(game->progressStatusLock);
+	auto& status = game->progressStatus;
+	status.progressBottom = percentage;
+	game->updateProgressBottom->setProgress(percentage);
+	if((status.newFile |= is_new) == true)
+		status.progressText = epro::format(L"{}\n{}",
+										  epro::format(gDataManager->GetSysString(1462), BufferIO::DecodeUTF8(filename)),
+										  epro::format(gDataManager->GetSysString(1464), cur, tot));
+}
+void Game::UpdateUnzipBar(unzip_payload* payload) {
+	UnzipperPayload* unzipper = static_cast<UnzipperPayload*>(payload->payload);
+	Game* game = static_cast<Game*>(unzipper->payload);
+	std::lock_guard<epro::mutex> lk(game->progressStatusLock);
+	auto& status = game->progressStatus;
+	// current archive
+	if((status.newFile |= payload->is_new) == true) {
+		status.progressText = epro::format(L"{}\n{}",
+										  epro::format(gDataManager->GetSysString(1463), Utils::ToUnicodeIfNeeded(unzipper->filename)),
+										  epro::format(gDataManager->GetSysString(1464), unzipper->cur, unzipper->tot));
+		status.subProgressText = epro::format(gDataManager->GetSysString(1465), Utils::ToUnicodeIfNeeded(payload->filename));
+	}
+	status.progressTop = static_cast<irr::s32>(((double)payload->cur / (double)payload->tot) * 100);
+	// current file in archive
+	status.progressBottom = payload->percentage;
+}
+void Game::PopulateResourcesDirectories() {
+	if(Utils::FileExists(EPRO_TEXT("./init.lua")))
+		init_scripts.push_back(EPRO_TEXT("./init.lua"));
+	script_dirs.push_back(EPRO_TEXT("./expansions/script/"));
+	auto expansions_subdirs = Utils::FindSubfolders(EPRO_TEXT("./expansions/script/"));
+	script_dirs.insert(script_dirs.end(), std::make_move_iterator(expansions_subdirs.begin()), std::make_move_iterator(expansions_subdirs.end()));
+	script_dirs.push_back(EPRO_TEXT("archives"));
+	script_dirs.push_back(EPRO_TEXT("./script/"));
+	auto script_subdirs = Utils::FindSubfolders(EPRO_TEXT("./script/"));
+	script_dirs.insert(script_dirs.end(), std::make_move_iterator(script_subdirs.begin()), std::make_move_iterator(script_subdirs.end()));
+	pic_dirs.push_back(EPRO_TEXT("./expansions/pics/"));
+	pic_dirs.push_back(EPRO_TEXT("archives"));
+	pic_dirs.push_back(EPRO_TEXT("./pics/"));
+	cover_dirs.push_back(EPRO_TEXT("./expansions/pics/cover/"));
+	cover_dirs.push_back(EPRO_TEXT("archives"));
+	cover_dirs.push_back(EPRO_TEXT("./pics/cover/"));
+	field_dirs.push_back(EPRO_TEXT("./expansions/pics/field/"));
+	field_dirs.push_back(EPRO_TEXT("archives"));
+	field_dirs.push_back(EPRO_TEXT("./pics/field/"));
+}
+
+void Game::PopulateLocales() {
+	locales.clear();
+	for(auto& locale : Utils::FindSubfolders(EPRO_TEXT("./config/languages/"), 1, false)) {
+		locales.emplace_back(locale, std::vector<epro::path_string>());
+	}
+}
+
+void Game::ApplyLocale(size_t index, bool forced) {
+	static size_t previndex = 0;
+	if(index > locales.size())
+		return;
+	if(previndex == index && !forced)
+		return;
+	previndex = index;
+	gDataManager->ClearLocaleStrings();
+	gDataManager->ClearLocaleTexts();
+	if(index > 0) {
+		try {
+			gGameConfig->locale = locales[index - 1].first;
+			auto locale = epro::format(EPRO_TEXT("./config/languages/{}"), gGameConfig->locale);
+			for(auto& file : Utils::FindFiles(locale, { EPRO_TEXT("cdb") })) {
+				gDataManager->LoadLocaleDB(epro::format(EPRO_TEXT("{}/{}"), locale, file));
+			}
+			gDataManager->LoadLocaleStrings(epro::format(EPRO_TEXT("{}/strings.conf"), locale));
+			auto& extra = locales[index - 1].second;
+			bool refresh_db = false;
+			for(auto& path : extra) {
+				for(auto& file : Utils::FindFiles(path, { EPRO_TEXT("cdb") }, 0))
+					refresh_db = gDataManager->LoadLocaleDB(path + file) || refresh_db;
+				gDataManager->LoadLocaleStrings(path + EPRO_TEXT("strings.conf"));
+			}
+			if(refresh_db && is_building && deckBuilder.results.size())
+				deckBuilder.StartFilter(true);
+		}
+		catch(...) {
+			return;
+		}
+	} else
+		gGameConfig->locale = EPRO_TEXT("en");
+	ReloadElementsStrings();
+}
+
+}
