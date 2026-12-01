@@ -1527,8 +1527,7 @@ void Game::Initialize() {
 	pnlRoomBlock2->setBackgroundColor(irr::video::SColor(185, 10, 15, 28));
 
 	//server choice dropdownlist
-	stRoomServerLbl = env->addStaticText(gDataManager->GetSysString(2041).data(), Scale(10, 30, 110, 50), false, false, wRoomListPlaceholder, -1, false); // 2041 = Server:
-	defaultStrings.emplace_back(stRoomServerLbl, 2041);
+	stRoomServerLbl = env->addStaticText(L"Servidor:", Scale(10, 30, 110, 50), false, false, wRoomListPlaceholder, -1, false);
 	stRoomServerLbl->setOverrideColor(roomlistcolor);
 	serverChoice = AddComboBox(env, Scale(90, 25, 385, 50), wRoomListPlaceholder, SERVER_CHOICE);
 
@@ -1825,7 +1824,7 @@ void Game::PopulateGameHostWindows() {
 		cbDuelRule->setEnabled(false);
 
 		env->addStaticText(L"Tipo de Duelo:", Scale(18, 132, 150, 152), false, false, tDuelSettings);
-		cbHostDuelType = AddComboBox(env, Scale(155, 128, 310, 153), tDuelSettings);
+		cbHostDuelType = AddComboBox(env, Scale(155, 128, 390, 153), tDuelSettings);
 		cbHostDuelType->addItem(L"Amistoso (Sin premios)", 0);
 		cbHostDuelType->addItem(L"Ranked (Con EXP/SS)", 1);
 		cbHostDuelType->setSelected(1);
@@ -6892,13 +6891,13 @@ void Game::ResizeEconomyScreens() {
 		if(stStoreBalance) stStoreBalance->setVisible(false);
 		if(stStoreBalanceCD) stStoreBalanceCD->setVisible(false);
 		btnStoreBack->setRelativePosition(irr::core::recti(W - pad - Scale(165), topY + Scale(2), W - pad, topY + Scale(36)));
-		const irr::s32 gridTop = topY + Scale(64);
+		const irr::s32 gridTop = topY + Scale(52);
 		const irr::s32 pageBarH = Scale(34);
-		const irr::s32 gridBot = botY - pageBarH - Scale(12);
+		const irr::s32 gridBot = botY - pageBarH - Scale(8);
 		const irr::s32 gap = Scale(12);
 		const irr::s32 cardW = (W - 2 * pad - 4 * gap) / 5;
 		const irr::s32 availH = std::max<irr::s32>(Scale(250), gridBot - gridTop);
-		const irr::s32 cardH = std::min<irr::s32>(Scale(400), availH);
+		const irr::s32 cardH = std::min<irr::s32>(Scale(540), availH);
 		const irr::s32 cy = gridTop + (availH - cardH) / 2;
 		for(int si = 0; si < 6; ++si) {
 			bool isVisibleOnPage = (storeHubPage == 0 && si < 5) || (storeHubPage == 1 && si == 5);
@@ -13508,7 +13507,7 @@ void Game::ResizeRoomListScreen() {
 	const int bottomBtnY = H - padY - bottomBtnH;
 	const int btnGap = Scale(12);
 	const int totalBtnsW = W - 2 * padX;
-	const int btnW = (totalBtnsW - 3 * btnGap) / 4;
+	const int btnW = (totalBtnsW - 2 * btnGap) / 3;
 
 	auto setupActionBtn = [&](irr::gui::IGUIButton* b, int idx, const wchar_t* label) {
 		if(!b) return;
@@ -13529,7 +13528,19 @@ void Game::ResizeRoomListScreen() {
 	setupActionBtn(btnLanRefresh2, 0, L"Actualizar");
 	setupActionBtn(btnCreateHost2, 1, L"Crear Sala");
 	setupActionBtn(btnJoinHost2, 2, L"Unirse");
-	setupActionBtn(btnJoinCancel2, 3, L"Volver al Men\u00FA");
+	if(btnJoinCancel2) {
+		btnJoinCancel2->setRelativePosition(irr::core::recti(W - padX - Scale(165), titleY, W - padX, titleY + Scale(34)));
+		btnJoinCancel2->setAlignment(irr::gui::EGUIA_UPPERLEFT, irr::gui::EGUIA_UPPERLEFT, irr::gui::EGUIA_UPPERLEFT, irr::gui::EGUIA_UPPERLEFT);
+		btnJoinCancel2->setText(L"Volver a Lobby");
+		if(tFlatBtnDark) {
+			btnJoinCancel2->setImage(tFlatBtnDark);
+			btnJoinCancel2->setPressedImage(tFlatBtnDark);
+			btnJoinCancel2->setScaleImage(true);
+			btnJoinCancel2->setUseAlphaChannel(true);
+		}
+		btnJoinCancel2->setDrawBorder(false);
+		if(loginCardDescFont) btnJoinCancel2->setOverrideFont(loginCardDescFont);
+	}
 
 	// Tabla de salas debajo de los bloques y sobre los botones inferiores
 	const int tableTop = panelsY + topH + Scale(8);
