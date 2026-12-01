@@ -11666,7 +11666,7 @@ bool Game::MainLoop() {
 				drawNeon(btnEventsHubHelp, cCyan);
 			}
 			if(wAttendanceEvent && wAttendanceEvent->isVisible()) {
-				drawNeon(btnAttendanceBack, cSlate);
+				drawNeon(btnAttendanceBack, irr::video::SColor(255, 71, 85, 105));
 				for(int i = 0; i < 15; ++i) { if(attendanceCardCodes[i] > 0 && imgAttendanceDayIcon[i]) { if(auto tex = imageManager.GetTextureCard(attendanceCardCodes[i], ART, false, true)) imgAttendanceDayIcon[i]->setImage(tex); } }
 				for(int i = 0; i < 15; ++i) { drawNeon(wAttendanceDayCard[i], cGold); drawNeon(btnAttendanceDayClaim[i], cGold); }
 			}
