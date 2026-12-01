@@ -285,6 +285,8 @@ bool MenuHandler::OnEvent(const irr::SEvent& event) {
 						mainGame->RequestBuyCardIdx(mainGame->storeCardFiltered[pos], true);
 				} else if(id >= BUTTON_MAILBOX_ROW_CLAIM_0 && id <= BUTTON_MAILBOX_ROW_CLAIM_MAX) {
 					mainGame->ResolveMailboxRow(id - BUTTON_MAILBOX_ROW_CLAIM_0, true);
+				} else if(id >= BUTTON_ATTENDANCE_CLAIM_0 && id <= BUTTON_ATTENDANCE_CLAIM_MAX) {
+					mainGame->ClaimAttendanceDay((id - BUTTON_ATTENDANCE_CLAIM_0) + 1);
 				} else if(id >= BUTTON_MAILBOX_ROW_DISC_0 && id <= BUTTON_MAILBOX_ROW_DISC_MAX) {
 					mainGame->ResolveMailboxRow(id - BUTTON_MAILBOX_ROW_DISC_0, false);
 				} else if(id >= BUTTON_MY_AVA_ACTIVATE_0 && id <= BUTTON_MY_AVA_ACTIVATE_MAX) {
@@ -810,6 +812,14 @@ bool MenuHandler::OnEvent(const irr::SEvent& event) {
 			}
 			case BUTTON_EVENTS_HUB_ORBS: {
 				mainGame->OpenOrbsEvent();
+				break;
+			}
+			case BUTTON_EVENTS_HUB_ATTENDANCE: {
+				mainGame->OpenAttendanceEvent();
+				break;
+			}
+			case BUTTON_ATTENDANCE_BACK: {
+				mainGame->OpenEventsHub();
 				break;
 			}
 			case BUTTON_ORBS_BACK: {

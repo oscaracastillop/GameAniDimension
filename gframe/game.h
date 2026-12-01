@@ -1637,11 +1637,27 @@ public:
 	irr::gui::IGUIStaticText* stEventsHubTitle{ nullptr };
 	irr::gui::IGUIStaticText* stEventsHubDesc{ nullptr };
 	irr::gui::IGUIButton* btnEventsHubBack{ nullptr };
-	irr::gui::IGUIStaticText* wEventsHubCard[2]{ nullptr };
-	irr::gui::IGUIImage* imgEventsHubIcon[2]{ nullptr };
-	irr::gui::IGUIStaticText* stEventsHubCardTitle[2]{ nullptr };
-	irr::gui::IGUIStaticText* stEventsHubCardDesc[2]{ nullptr };
-	irr::gui::IGUIButton* btnEventsHubCardAction[2]{ nullptr };
+	irr::gui::IGUIStaticText* wEventsHubCard[3]{ nullptr };
+	irr::gui::IGUIImage* imgEventsHubIcon[3]{ nullptr };
+	irr::gui::IGUIStaticText* stEventsHubCardTitle[3]{ nullptr };
+	irr::gui::IGUIStaticText* stEventsHubCardDesc[3]{ nullptr };
+	irr::gui::IGUIButton* btnEventsHubCardAction[3]{ nullptr };
+
+	// 4f. Desafío de 15 Días (Attendance Event Screen)
+	irr::gui::IGUIStaticText* wAttendanceEvent{ nullptr };
+	irr::gui::IGUIStaticText* stAttendanceTitle{ nullptr };
+	irr::gui::IGUIStaticText* stAttendanceDesc{ nullptr };
+	irr::gui::IGUIStaticText* stAttendanceStatus{ nullptr };
+	irr::gui::IGUIButton* btnAttendanceBack{ nullptr };
+	irr::gui::IGUIStaticText* wAttendanceDayCard[15]{ nullptr };
+	irr::gui::IGUIStaticText* stAttendanceDayNum[15]{ nullptr };
+	irr::gui::IGUIImage* imgAttendanceDayIcon[15]{ nullptr };
+	irr::gui::IGUIStaticText* stAttendanceDayReward[15]{ nullptr };
+	irr::gui::IGUIStaticText* stAttendanceDayReq[15]{ nullptr };
+	irr::gui::IGUIButton* btnAttendanceDayClaim[15]{ nullptr };
+	void OpenAttendanceEvent();
+	void LoadAttendanceEvent();
+	void ClaimAttendanceDay(int dia);
 
 	// 4e. Orbes de Esencia Screen
 	irr::gui::IGUIStaticText* wOrbsEvent{ nullptr };
