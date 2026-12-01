@@ -179,6 +179,7 @@ void Game::Initialize() {
 	auto fallbackFonts = gGameConfig->fallbackFonts;
 	for(auto& font : fallbackFonts)
 		font.size = Scale(font.size);
+	textfont.size = std::max(textfont.size + Scale(2), (int)(textfont.size * 1.15f));
 	guiFont = irr::gui::CGUITTFont::createTTFont(env, textfont, fallbackFonts);
 	if(!guiFont)
 		throw std::runtime_error("Failed to load text font");
@@ -192,19 +193,19 @@ void Game::Initialize() {
 	lpcFont = irr::gui::CGUITTFont::createTTFont(env, numfont, fallbackFonts);
 	{
 		auto ltFont = textfont;
-		ltFont.size = Scale(24);
+		ltFont.size = Scale(28);
 		loginTitleFont = irr::gui::CGUITTFont::createTTFont(env, ltFont, fallbackFonts);
 		auto lpnFont = textfont;
 		lpnFont.size = Scale(25);
 		lobbyPlayerNameFont = irr::gui::CGUITTFont::createTTFont(env, lpnFont, fallbackFonts);
 		auto luFont = textfont;
-		luFont.size = Scale(18);
+		luFont.size = Scale(21);
 		loginUiFont = irr::gui::CGUITTFont::createTTFont(env, luFont, fallbackFonts);
 		auto lbFont = textfont;
-		lbFont.size = Scale(17);
+		lbFont.size = Scale(20);
 		loginBtnFont = irr::gui::CGUITTFont::createTTFont(env, lbFont, fallbackFonts);
 		auto ldFont = textfont;
-		ldFont.size = Scale(14);
+		ldFont.size = Scale(17);
 		loginDescFont = irr::gui::CGUITTFont::createTTFont(env, ldFont, fallbackFonts);
 		auto liFont = textfont;
 		liFont.font = EPRO_TEXT("fonts/italic.ttf");
@@ -3381,11 +3382,11 @@ void Game::ResizeLoginScreen() {
 	const int cardW = std::max(Scale(310), std::min(Scale(380), (int)(W * 0.34f)));
 	const int pad = Scale(24);
 	const int innerW = cardW - 2 * pad;
-	const int titleH = Scale(34);
-	const int lblH = Scale(22);
-	const int inputH = Scale(38);
-	const int statusH = Scale(52);
-	const int btnH = Scale(40);
+	const int titleH = Scale(40);
+	const int lblH = Scale(28);
+	const int inputH = Scale(46);
+	const int statusH = Scale(58);
+	const int btnH = Scale(48);
 	const int cardH = Scale(20) + titleH + Scale(16) + lblH + Scale(4) + inputH + Scale(12) + lblH + Scale(4) + inputH + Scale(12) + statusH + Scale(14) + btnH + Scale(22);
 	const int cardX = W - cardW - std::max(Scale(32), (int)(W * 0.045f));
 	const int cardY = std::max(Scale(24), (H - cardH) / 2);
@@ -3738,9 +3739,9 @@ void Game::ResizeMainMenuScreen() {
 
 	// 4. Bottom Row Action Buttons:
 	// - Grouped together adjacent to Duelo Rápido at the bottom right
-	const int duelBtnW = Scale(180);
-	const int normBtnW = Scale(110);
-	const int normBtnGap = Scale(10);
+	const int duelBtnW = Scale(186);
+	const int normBtnW = Scale(116);
+	const int normBtnGap = Scale(8);
 	const int btnYNorm = btnRowY + (duelBtnH - normBtnH) / 2;
 
 	// Duelo Rápido at the far right
@@ -3815,7 +3816,7 @@ void Game::ResizeTopNavBar() {
 	const int logoSz = Scale(30);
 	if(imgTopNavLogo)
 		imgTopNavLogo->setRelativePosition(irr::core::recti(Scale(14), (navH - logoSz) / 2, Scale(14) + logoSz, (navH + logoSz) / 2));
-	const int brandW = Scale(120);
+	const int brandW = Scale(168);
 	if(stTopNavBrand)
 		stTopNavBrand->setRelativePosition(irr::core::recti(Scale(48), 0, Scale(48) + brandW, navH));
 
