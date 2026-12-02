@@ -11179,7 +11179,7 @@ bool Game::MainLoop() {
 			wConfirmPurchase, gSettings.window, wMessage, wACMessage, wFileSave, wLobbyLogsModal, wCmdMenu
 		};
 
-		const bool overlayOpen = (wCreateHost && wCreateHost->isVisible()) || (wHostPrepare && wHostPrepare->isVisible()) || (wScreenHelpModal && wScreenHelpModal->isVisible()) || (wMessage && wMessage->isVisible());
+		const bool overlayOpen = (wCreateHost && wCreateHost->isVisible()) || (wHostPrepare && wHostPrepare->isVisible()) || (wMessage && wMessage->isVisible());
 		auto drawNeon = [&](irr::gui::IGUIElement* el, irr::video::SColor col) {
 			if(!overlayOpen && el && el->isVisible()) {
 				irr::gui::IGUIElement* p = el->getParent();
@@ -11550,7 +11550,7 @@ bool Game::MainLoop() {
 				drawNeon(btnAdventureDuel, cEmer);
 				drawNeon(btnAdventureBack, irr::video::SColor(160, 148, 163, 184));
 			}
-			if(wRoomListPlaceholder && wRoomListPlaceholder->isVisible() && !(wCreateHost && wCreateHost->isVisible()) && !(wHostPrepare && wHostPrepare->isVisible()) && !(wScreenHelpModal && wScreenHelpModal->isVisible())) {
+			if(wRoomListPlaceholder && wRoomListPlaceholder->isVisible() && !(wCreateHost && wCreateHost->isVisible()) && !(wHostPrepare && wHostPrepare->isVisible())) {
 				drawNeon(pnlRoomBlock1, cCyan);
 				drawNeon(pnlRoomBlock2, cPurp);
 				drawNeon(roomListTable, cCyan);
