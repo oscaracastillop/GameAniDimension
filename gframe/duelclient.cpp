@@ -1121,8 +1121,10 @@ void DuelClient::HandleSTOCPacketLanAsync(const std::vector<uint8_t>& data) {
 				mainGame->wHostPrepareL->setVisible(false);
 			if(mainGame->gBot.window)
 				mainGame->gBot.window->setVisible(false);
-			mainGame->ShowElement(mainGame->wHostPrepare);
-			mainGame->wChat->setVisible(true);
+			if(!mainGame->isAdventureMode) {
+				mainGame->ShowElement(mainGame->wHostPrepare);
+				mainGame->wChat->setVisible(true);
+			}
 		}
 		mainGame->dInfo.isFirst = (mainGame->dInfo.player_type < mainGame->dInfo.team1) || (mainGame->dInfo.player_type >= 7);
 		mainGame->dInfo.isTeam1 = mainGame->dInfo.isFirst;

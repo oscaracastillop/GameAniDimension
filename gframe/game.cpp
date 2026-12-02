@@ -11786,9 +11786,6 @@ bool Game::MainLoop() {
 				drawNeon(btnConfirmNo, cGold);
 			}
 			if(wAdventureMode && wAdventureMode->isVisible() && (!wDuelReward || !wDuelReward->isVisible())) {
-				const irr::s32 divY = Scale(48) + Scale(14) + Scale(44);
-				const irr::s32 padX = std::max(Scale(16), (int)(window_size.Width * 0.022f));
-				driver->draw2DRectangle(irr::video::SColor(200, 226, 232, 240), irr::core::recti(padX, divY, (irr::s32)window_size.Width - padX, divY + 2));
 				drawNeon(pnlAdventureLeft, cCyan);
 				drawNeon(pnlAdventureCenter, cPurp);
 				drawNeon(pnlAdventureDetails, cCyan);
