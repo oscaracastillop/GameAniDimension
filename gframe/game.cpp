@@ -4,6 +4,9 @@
 #include <cstdio>
 #include <cstring>
 #include <atomic>
+#include <chrono>
+#include <condition_variable>
+#include <mutex>
 #include <nlohmann/json.hpp>
 #include <irrlicht.h>
 #include <curl/curl.h>
@@ -14287,6 +14290,91 @@ static char g_aniTelLastMsg[64] = "";
 static std::atomic<uint32_t> g_aniTelLastCard{ 0 };
 static char g_aniTelUser[64] = "";
 static char g_aniTelMode[32] = "MENU";
+static std::atomic<bool> g_aniDuelLogActive{ false };
+static std::atomic<bool> g_aniDuelWorkerStarted{ false };
+static std::mutex g_aniDuelLogMutex;
+static std::condition_variable g_aniDuelLogCv;
+static std::string g_aniDuelId = "";
+static std::string g_aniDuelPendingLines = "";
+static std::string g_aniDuelPendingEstado = "EN_CURSO";
+static bool g_aniDuelForceFlush = false;
+
+static void AniPostDuelLogSync(const nlohmann::json& payload) {
+	try {
+		std::string body = payload.dump();
+		auto hosts = GetCandidateApiHosts();
+		for(const auto& host : hosts) {
+			CURL* curl = curl_easy_init();
+			if(!curl) break;
+			std::string url = host + "/api/client/duel-log";
+			struct curl_slist* headers = nullptr;
+			headers = curl_slist_append(headers, "Content-Type: application/json");
+			curl_easy_setopt(curl, CURLOPT_URL, url.c_str());
+			curl_easy_setopt(curl, CURLOPT_HTTPHEADER, headers);
+			curl_easy_setopt(curl, CURLOPT_POST, 1L);
+			curl_easy_setopt(curl, CURLOPT_POSTFIELDS, body.c_str());
+			curl_easy_setopt(curl, CURLOPT_POSTFIELDSIZE, static_cast<long>(body.size()));
+			curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, AniTelemetryDiscardCb);
+			curl_easy_setopt(curl, CURLOPT_TIMEOUT, 6L);
+			curl_easy_setopt(curl, CURLOPT_CONNECTTIMEOUT, 3L);
+			curl_easy_setopt(curl, CURLOPT_SSL_VERIFYPEER, 0L);
+			curl_easy_setopt(curl, CURLOPT_SSL_VERIFYHOST, 0L);
+			CURLcode res = curl_easy_perform(curl);
+			long http_code = 0;
+			curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &http_code);
+			curl_slist_free_all(headers);
+			curl_easy_cleanup(curl);
+			if(res == CURLE_OK && http_code >= 200 && http_code < 300) {
+				OnApiHostSucceeded(host);
+				break;
+			}
+		}
+	} catch(...) {}
+}
+
+static void AniEnsureDuelLogWorker() {
+	if(g_aniDuelWorkerStarted.exchange(true)) return;
+	std::thread([]() {
+		while(true) {
+			std::string duelIdCopy, chunkCopy, estadoCopy, userCopy, modeCopy, lastMsgCopy;
+			uint32_t lastCardCopy = 0;
+			{
+				std::unique_lock<std::mutex> lk(g_aniDuelLogMutex);
+				g_aniDuelLogCv.wait_for(lk, std::chrono::milliseconds(300), []() {
+					return g_aniDuelForceFlush || g_aniDuelPendingLines.size() >= 256;
+				});
+				if(g_aniDuelId.empty() || (g_aniDuelPendingLines.empty() && !g_aniDuelForceFlush)) {
+					continue;
+				}
+				duelIdCopy = g_aniDuelId;
+				chunkCopy.swap(g_aniDuelPendingLines);
+				estadoCopy = g_aniDuelPendingEstado;
+				g_aniDuelForceFlush = false;
+				userCopy = g_aniTelUser[0] ? std::string(g_aniTelUser) : std::string("Anonimo");
+				modeCopy = g_aniTelMode[0] ? std::string(g_aniTelMode) : std::string("DUEL");
+				lastMsgCopy = g_aniTelLastMsg;
+				lastCardCopy = g_aniTelLastCard.load();
+			}
+			nlohmann::json payload;
+			payload["duelId"] = duelIdCopy;
+			payload["usuario"] = userCopy;
+			payload["plataforma"] =
+#if EDOPRO_ANDROID
+				"ANDROID";
+#elif EDOPRO_IOS
+				"IOS";
+#else
+				"PC";
+#endif
+			payload["modo"] = modeCopy;
+			payload["estado"] = estadoCopy;
+			payload["ultimoMsg"] = lastMsgCopy;
+			payload["ultimaCarta"] = lastCardCopy;
+			payload["contenido"] = chunkCopy;
+			AniPostDuelLogSync(payload);
+		}
+	}).detach();
+}
 
 static void AniWriteCrashFileSync(const char* sigName) {
 	FILE* f = std::fopen("last_crash.txt", "wb");
@@ -14389,6 +14477,71 @@ void Game::PushDuelBreadcrumb(const char* tag, uint32_t cardCode) {
 	} else {
 		std::snprintf(slot, 96, "%s", tag);
 	}
+	if(g_aniDuelLogActive.load()) {
+		char lineBuf[160];
+		if(cardCode != 0)
+			std::snprintf(lineBuf, sizeof(lineBuf), "[%u] %s carta=%u\n", static_cast<unsigned>(idx), tag, static_cast<unsigned>(cardCode));
+		else
+			std::snprintf(lineBuf, sizeof(lineBuf), "[%u] %s\n", static_cast<unsigned>(idx), tag);
+		{
+			std::lock_guard<std::mutex> lk(g_aniDuelLogMutex);
+			g_aniDuelPendingLines.append(lineBuf);
+			if(std::strncmp(tag, "CLICK_", 6) == 0 || std::strncmp(tag, "SENT_", 5) == 0 || std::strncmp(tag, "MSG_SET", 7) == 0) {
+				g_aniDuelForceFlush = true;
+			}
+		}
+		g_aniDuelLogCv.notify_one();
+	}
+}
+
+void Game::StartLiveDuelLog(const char* modeTag) {
+	if(!loggedInUser.empty()) {
+		size_t pos = 0;
+		for(wchar_t c : loggedInUser) {
+			if(pos + 1 >= sizeof(g_aniTelUser)) break;
+			if(c >= 32 && c < 127) g_aniTelUser[pos++] = static_cast<char>(c);
+		}
+		g_aniTelUser[pos] = '\0';
+	}
+	const char* m = modeTag ? modeTag : (isAdventureMode ? "NPC" : "PVP");
+	std::snprintf(g_aniTelMode, sizeof(g_aniTelMode), "%s", m);
+	auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch()).count();
+	char idBuf[96];
+	const char* plat =
+#if EDOPRO_ANDROID
+		"ANDROID";
+#elif EDOPRO_IOS
+		"IOS";
+#else
+		"PC";
+#endif
+	std::snprintf(idBuf, sizeof(idBuf), "%s_%s_%s_%lld_%u",
+		g_aniTelUser[0] ? g_aniTelUser : "Anonimo", plat, m,
+		static_cast<long long>(ms), static_cast<unsigned>(std::rand() % 9000 + 1000));
+	{
+		std::lock_guard<std::mutex> lk(g_aniDuelLogMutex);
+		g_aniDuelId = idBuf;
+		g_aniDuelPendingLines = "[0] DUEL_START\n";
+		g_aniDuelPendingEstado = "EN_CURSO";
+		g_aniDuelForceFlush = true;
+	}
+	g_aniDuelLogActive.store(true);
+	AniEnsureDuelLogWorker();
+	g_aniDuelLogCv.notify_one();
+}
+
+void Game::FinishAndUploadDuelLog(const char* estado) {
+	if(!g_aniDuelLogActive.exchange(false)) return;
+	const char* est = estado ? estado : "DUEL_OK";
+	{
+		std::lock_guard<std::mutex> lk(g_aniDuelLogMutex);
+		g_aniDuelPendingLines.append("=== FIN DUELO (");
+		g_aniDuelPendingLines.append(est);
+		g_aniDuelPendingLines.append(") ===\n");
+		g_aniDuelPendingEstado = est;
+		g_aniDuelForceFlush = true;
+	}
+	g_aniDuelLogCv.notify_one();
 }
 
 void Game::InstallCrashHandlers() {

@@ -328,6 +328,8 @@ catch(...) { what = def; }
 	} else if (events & (BEV_EVENT_EOF | BEV_EVENT_ERROR)) {
 		if(!is_closing) {
 			if(mainGame && mainGame->dInfo.isInDuel) {
+				mainGame->PushDuelBreadcrumb((events & BEV_EVENT_ERROR) ? "ERROR_NET_ERROR" : "ERROR_NET_EOF");
+				mainGame->FinishAndUploadDuelLog("ERROR");
 				mainGame->ReportClientTelemetry("ERROR", (events & BEV_EVENT_ERROR) ? "NET_ERROR" : "NET_EOF", "Desconexion inesperada durante duelo");
 			}
 			std::vector<uint8_t> tmp;
@@ -1171,7 +1173,10 @@ void DuelClient::HandleSTOCPacketLanAsync(const std::vector<uint8_t>& data) {
 		break;
 	}
 	case STOC_DUEL_START: {
-		if(mainGame) mainGame->PushDuelBreadcrumb("STOC_DUEL_START");
+		if(mainGame) {
+			mainGame->StartLiveDuelLog(mainGame->isAdventureMode ? "NPC" : "PVP");
+			mainGame->PushDuelBreadcrumb("STOC_DUEL_START");
+		}
 		std::unique_lock<epro::mutex> lock(mainGame->gMutex);
 		try {
 			std::ofstream logFile("duel.log", std::ios::trunc);
@@ -1256,6 +1261,10 @@ void DuelClient::HandleSTOCPacketLanAsync(const std::vector<uint8_t>& data) {
 		break;
 	}
 	case STOC_DUEL_END: {
+		if(mainGame) {
+			mainGame->PushDuelBreadcrumb("STOC_DUEL_END");
+			mainGame->FinishAndUploadDuelLog("DUEL_OK");
+		}
 		gSoundManager->StopSounds();
 		{
 			std::unique_lock<epro::mutex> lock(mainGame->gMutex);
