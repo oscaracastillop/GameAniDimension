@@ -14298,6 +14298,7 @@ static std::string g_aniDuelId = "";
 static std::string g_aniDuelPendingLines = "";
 static std::string g_aniDuelPendingEstado = "EN_CURSO";
 static bool g_aniDuelForceFlush = false;
+static size_t AniTelemetryDiscardCb(void* contents, size_t size, size_t nmemb, void*);
 
 static void AniPostDuelLogSync(const nlohmann::json& payload) {
 	try {
