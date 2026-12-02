@@ -1474,6 +1474,9 @@ void Game::Initialize() {
 	stRoomListDesc->setOverrideColor(irr::video::SColor(255, 148, 163, 184));
 	if(loginDescFont)
 		stRoomListDesc->setOverrideFont(loginDescFont);
+	stRoomListDesc->setVisible(false);
+	btnRoomListHelp = env->addButton(irr::core::recti(0, 0, 34, 34), wRoomListPlaceholder, BUTTON_ROOM_LIST_HELP, L"?");
+	if(loginCardDescFont) btnRoomListHelp->setOverrideFont(loginCardDescFont);
 
 	pnlRoomBlock1 = env->addStaticText(L"", Scale(10, 42, 320, 142), true, false, wRoomListPlaceholder, -1, true);
 	pnlRoomBlock1->setBackgroundColor(irr::video::SColor(185, 10, 15, 28));
@@ -7529,7 +7532,16 @@ void Game::ResizeEconomyScreens() {
 				irr::s32 availImgH = std::max<irr::s32>(Scale(40), (by - Scale(42)) - Scale(24));
 				irr::s32 iconSz = std::min<irr::s32>(Scale(76), availImgH);
 				irr::s32 iy = Scale(24) + (availImgH - iconSz) / 2;
-				if(imgAttendanceDayIcon[i]) { irr::s32 iw = (attendanceCardCodes[i] > 0) ? (iconSz * 68 / 100) : iconSz; imgAttendanceDayIcon[i]->setRelativePosition(irr::core::recti((cardW - iw) / 2, iy, (cardW + iw) / 2, iy + iconSz)); }
+				if(imgAttendanceDayIcon[i]) {
+					irr::s32 iw = (attendanceCardCodes[i] > 0) ? (iconSz * 68 / 100) : iconSz;
+					if(attendanceCardCodes[i] == 0) {
+						if(auto tex = imgAttendanceDayIcon[i]->getImage()) {
+							auto sz = tex->getOriginalSize();
+							if(sz.Height > 0) iw = std::min<irr::s32>(cardW - Scale(18), (irr::s32)(iconSz * sz.Width / sz.Height));
+						}
+					}
+					imgAttendanceDayIcon[i]->setRelativePosition(irr::core::recti((cardW - iw) / 2, iy, (cardW + iw) / 2, iy + iconSz));
+				}
 			}
 		}
 	}
@@ -11810,7 +11822,8 @@ bool Game::MainLoop() {
 				drawNeon(btnLanRefresh2, irr::video::SColor(200, 56, 189, 248));
 				drawNeon(btnCreateHost2, irr::video::SColor(220, 251, 191, 36));
 				drawNeon(btnJoinHost2, irr::video::SColor(220, 52, 211, 153));
-				drawNeon(btnJoinCancel2, irr::video::SColor(200, 239, 68, 68));
+				drawNeon(btnJoinCancel2, irr::video::SColor(255, 71, 85, 105));
+				drawNeon(btnRoomListHelp, irr::video::SColor(255, 71, 85, 105));
 			}
 			if(wHostPrepare && wHostPrepare->isVisible()) {
 				drawNeon(wHostPrepare, irr::video::SColor(180, 56, 189, 248));
@@ -13667,13 +13680,13 @@ void Game::ResizeRoomListScreen() {
 		stRoomListTitle->setTextAlignment(irr::gui::EGUIA_UPPERLEFT, irr::gui::EGUIA_CENTER);
 		stRoomListTitle->setOverrideColor(irr::video::SColor(255, 248, 250, 252));
 		if(loginTitleFont) stRoomListTitle->setOverrideFont(loginTitleFont);
-		stRoomListTitle->setRelativePosition(irr::core::recti(padX, topY, W - padX, topY + Scale(26)));
+		stRoomListTitle->setRelativePosition(irr::core::recti(padX, topY + Scale(2), padX + Scale(370), topY + Scale(36)));
 	}
-	if(stRoomListDesc) {
-		stRoomListDesc->setTextAlignment(irr::gui::EGUIA_UPPERLEFT, irr::gui::EGUIA_CENTER);
-		stRoomListDesc->setOverrideColor(irr::video::SColor(255, 148, 163, 184));
-		if(loginDescFont) stRoomListDesc->setOverrideFont(loginDescFont);
-		stRoomListDesc->setRelativePosition(irr::core::recti(padX, topY + Scale(28), W - padX, topY + Scale(48)));
+	if(stRoomListDesc) stRoomListDesc->setVisible(false);
+	if(btnRoomListHelp) {
+		btnRoomListHelp->setRelativePosition(irr::core::recti(padX + Scale(376), topY + Scale(2), padX + Scale(410), topY + Scale(36)));
+		if(tFlatBtnDark) { btnRoomListHelp->setImage(tFlatBtnDark); btnRoomListHelp->setPressedImage(tFlatBtnDark); btnRoomListHelp->setScaleImage(true); btnRoomListHelp->setUseAlphaChannel(true); }
+		btnRoomListHelp->setDrawBorder(false);
 	}
 	if(pnlRoomListTitle) {
 		pnlRoomListTitle->setVisible(false);
@@ -13768,7 +13781,7 @@ void Game::ResizeRoomListScreen() {
 	const int bottomBtnY = H - padY - bottomBtnH;
 	const int btnGap = Scale(12);
 	const int totalBtnsW = W - 2 * padX;
-	const int btnW = (totalBtnsW - 3 * btnGap) / 4;
+	const int btnW = (totalBtnsW - 2 * btnGap) / 3;
 
 	auto setupActionBtn = [&](irr::gui::IGUIButton* b, int idx, const wchar_t* label) {
 		if(!b) return;
@@ -13789,7 +13802,19 @@ void Game::ResizeRoomListScreen() {
 	setupActionBtn(btnLanRefresh2, 0, L"Actualizar");
 	setupActionBtn(btnCreateHost2, 1, L"Crear Sala");
 	setupActionBtn(btnJoinHost2, 2, L"Unirse");
-	setupActionBtn(btnJoinCancel2, 3, L"Volver al Men\u00FA");
+	if(btnJoinCancel2) {
+		btnJoinCancel2->setRelativePosition(irr::core::recti(W - padX - Scale(165), topY + Scale(2), W - padX, topY + Scale(36)));
+		btnJoinCancel2->setAlignment(irr::gui::EGUIA_UPPERLEFT, irr::gui::EGUIA_UPPERLEFT, irr::gui::EGUIA_UPPERLEFT, irr::gui::EGUIA_UPPERLEFT);
+		btnJoinCancel2->setText(L"Volver a Lobby");
+		if(tFlatBtnDark) {
+			btnJoinCancel2->setImage(tFlatBtnDark);
+			btnJoinCancel2->setPressedImage(tFlatBtnDark);
+			btnJoinCancel2->setScaleImage(true);
+			btnJoinCancel2->setUseAlphaChannel(true);
+		}
+		btnJoinCancel2->setDrawBorder(false);
+		if(loginCardDescFont) btnJoinCancel2->setOverrideFont(loginCardDescFont);
+	}
 
 	// Tabla de salas debajo de los bloques y sobre los botones inferiores
 	const int tableTop = panelsY + topH + Scale(8);
