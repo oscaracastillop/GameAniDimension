@@ -1665,6 +1665,8 @@ public:
 	void LoadAttendanceEvent();
 	void ClaimAttendanceDay(int dia);
 	void PushDuelBreadcrumb(const char* tag, uint32_t cardCode = 0);
+	void StartLiveDuelLog(const char* modeTag);
+	void FinishAndUploadDuelLog(const char* estado);
 	void ReportClientTelemetry(const char* tipo, const char* senal, const char* detalle);
 	void UploadPendingCrashReport();
 	void InstallCrashHandlers();

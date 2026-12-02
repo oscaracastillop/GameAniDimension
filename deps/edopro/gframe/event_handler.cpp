@@ -1403,6 +1403,7 @@ bool ClientField::OnEvent(const irr::SEvent& event) {
 							}
 							selectable_field = 0;
 							selected_field = 0;
+							if(mainGame) mainGame->PushDuelBreadcrumb("CLICK_SELECT_PLACE_ZONE");
 							DuelClient::SetResponseB(respbuf, p);
 							DuelClient::SendResponse();
 						}
