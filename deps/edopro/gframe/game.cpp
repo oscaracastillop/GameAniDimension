@@ -1,5 +1,9 @@
 #include <sstream>
 #include <fstream>
+#include <csignal>
+#include <cstdio>
+#include <cstring>
+#include <atomic>
 #include <nlohmann/json.hpp>
 #include <irrlicht.h>
 #include <curl/curl.h>
@@ -1359,6 +1363,8 @@ void Game::Initialize() {
 	ebRepStartTurn->setTextAlignment(irr::gui::EGUIA_CENTER, irr::gui::EGUIA_CENTER);
 	ebRepStartTurn->setVisible(false);
 	PopulateEconomyScreens();
+	InstallCrashHandlers();
+	UploadPendingCrashReport();
 	//single play window
 	wSinglePlay = env->addWindow(Scale(220, 100, 800, 520), false, gDataManager->GetSysString(1201).data());
 	defaultStrings.emplace_back(wSinglePlay, 1201);
@@ -11183,7 +11189,7 @@ bool Game::MainLoop() {
 			wConfirmPurchase, gSettings.window, wMessage, wACMessage, wFileSave, wLobbyLogsModal, wCmdMenu
 		};
 
-		const bool overlayOpen = (wCreateHost && wCreateHost->isVisible()) || (wHostPrepare && wHostPrepare->isVisible()) || (wMessage && wMessage->isVisible());
+		const bool overlayOpen = (wCreateHost && wCreateHost->isVisible()) || (wHostPrepare && wHostPrepare->isVisible()) || (wMessage && wMessage->isVisible()) || (wDuelReward && wDuelReward->isVisible());
 		auto drawNeon = [&](irr::gui::IGUIElement* el, irr::video::SColor col) {
 			if(!overlayOpen && el && el->isVisible()) {
 				irr::gui::IGUIElement* p = el->getParent();
@@ -11551,7 +11557,7 @@ bool Game::MainLoop() {
 				drawNeon(btnAdventureDuel, cEmer);
 				drawNeon(btnAdventureBack, irr::video::SColor(160, 148, 163, 184));
 			}
-			if(wRoomListPlaceholder && wRoomListPlaceholder->isVisible() && !(wCreateHost && wCreateHost->isVisible()) && !(wHostPrepare && wHostPrepare->isVisible())) {
+			if(wRoomListPlaceholder && wRoomListPlaceholder->isVisible() && !(wCreateHost && wCreateHost->isVisible()) && !(wHostPrepare && wHostPrepare->isVisible()) && !(wDuelReward && wDuelReward->isVisible())) {
 				drawNeon(pnlRoomBlock1, cCyan);
 				drawNeon(pnlRoomBlock2, cPurp);
 				drawNeon(roomListTable, cCyan);
@@ -14033,6 +14039,201 @@ void Game::ApplyLocale(size_t index, bool forced) {
 	} else
 		gGameConfig->locale = EPRO_TEXT("en");
 	ReloadElementsStrings();
+}
+
+static constexpr int kAniTelRingSize = 32;
+static char g_aniTelRing[kAniTelRingSize][96] = {};
+static std::atomic<uint32_t> g_aniTelIdx{ 0 };
+static char g_aniTelLastMsg[64] = "";
+static std::atomic<uint32_t> g_aniTelLastCard{ 0 };
+static char g_aniTelUser[64] = "";
+static char g_aniTelMode[32] = "MENU";
+
+static void AniWriteCrashFileSync(const char* sigName) {
+	FILE* f = std::fopen("last_crash.txt", "wb");
+	if(!f) return;
+	std::fprintf(f, "TIPO=CRASH\n");
+	std::fprintf(f, "SENAL=%s\n", sigName ? sigName : "UNKNOWN");
+	std::fprintf(f, "USUARIO=%s\n", g_aniTelUser[0] ? g_aniTelUser : "Anonimo");
+	std::fprintf(f, "MODO=%s\n", g_aniTelMode[0] ? g_aniTelMode : "MENU");
+	std::fprintf(f, "ULTIMO_MSG=%s\n", g_aniTelLastMsg);
+	std::fprintf(f, "ULTIMA_CARTA=%u\n", static_cast<unsigned>(g_aniTelLastCard.load()));
+	std::fprintf(f, "BREADCRUMBS=");
+	uint32_t total = g_aniTelIdx.load();
+	uint32_t count = total < static_cast<uint32_t>(kAniTelRingSize) ? total : static_cast<uint32_t>(kAniTelRingSize);
+	uint32_t start = total - count;
+	for(uint32_t i = 0; i < count; ++i) {
+		const char* item = g_aniTelRing[(start + i) % kAniTelRingSize];
+		if(item[0]) {
+			if(i > 0) std::fprintf(f, " | ");
+			std::fprintf(f, "%s", item);
+		}
+	}
+	std::fprintf(f, "\n");
+	std::fflush(f);
+	std::fclose(f);
+}
+
+static void AniCrashSignalHandler(int sig) {
+	const char* name = "SIG_UNKNOWN";
+	if(sig == SIGSEGV) name = "SIGSEGV";
+	else if(sig == SIGABRT) name = "SIGABRT";
+	else if(sig == SIGFPE) name = "SIGFPE";
+	else if(sig == SIGILL) name = "SIGILL";
+#ifdef SIGBUS
+	else if(sig == SIGBUS) name = "SIGBUS";
+#endif
+	AniWriteCrashFileSync(name);
+	std::signal(sig, SIG_DFL);
+	std::raise(sig);
+}
+
+static size_t AniTelemetryDiscardCb(void* contents, size_t size, size_t nmemb, void*) {
+	return size * nmemb;
+}
+
+static void AniSendTelemetryAsync(nlohmann::json payload) {
+	std::thread([payload = std::move(payload)]() {
+		try {
+			std::string body = payload.dump();
+			auto hosts = GetCandidateApiHosts();
+			for(const auto& host : hosts) {
+				CURL* curl = curl_easy_init();
+				if(!curl) break;
+				std::string url = host + "/api/client/telemetry";
+				struct curl_slist* headers = nullptr;
+				headers = curl_slist_append(headers, "Content-Type: application/json");
+				curl_easy_setopt(curl, CURLOPT_URL, url.c_str());
+				curl_easy_setopt(curl, CURLOPT_HTTPHEADER, headers);
+				curl_easy_setopt(curl, CURLOPT_POST, 1L);
+				curl_easy_setopt(curl, CURLOPT_POSTFIELDS, body.c_str());
+				curl_easy_setopt(curl, CURLOPT_POSTFIELDSIZE, static_cast<long>(body.size()));
+				curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, AniTelemetryDiscardCb);
+				curl_easy_setopt(curl, CURLOPT_TIMEOUT, 6L);
+				curl_easy_setopt(curl, CURLOPT_CONNECTTIMEOUT, 4L);
+				curl_easy_setopt(curl, CURLOPT_SSL_VERIFYPEER, 0L);
+				curl_easy_setopt(curl, CURLOPT_SSL_VERIFYHOST, 0L);
+				CURLcode res = curl_easy_perform(curl);
+				long http_code = 0;
+				curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &http_code);
+				curl_slist_free_all(headers);
+				curl_easy_cleanup(curl);
+				if(res == CURLE_OK && http_code >= 200 && http_code < 300) {
+					OnApiHostSucceeded(host);
+					break;
+				}
+			}
+		} catch(...) {}
+	}).detach();
+}
+
+void Game::PushDuelBreadcrumb(const char* tag, uint32_t cardCode) {
+	if(!tag) return;
+	if(!loggedInUser.empty()) {
+		size_t pos = 0;
+		for(wchar_t c : loggedInUser) {
+			if(pos + 1 >= sizeof(g_aniTelUser)) break;
+			if(c >= 32 && c < 127) g_aniTelUser[pos++] = static_cast<char>(c);
+		}
+		g_aniTelUser[pos] = '\0';
+	}
+	const char* mode = isAdventureMode ? "NPC" : (dInfo.isInDuel ? "PVP" : (dInfo.isInLobby ? "LOBBY" : "MENU"));
+	std::snprintf(g_aniTelMode, sizeof(g_aniTelMode), "%s", mode);
+	std::snprintf(g_aniTelLastMsg, sizeof(g_aniTelLastMsg), "%s", tag);
+	if(cardCode != 0) {
+		g_aniTelLastCard.store(cardCode);
+	}
+	uint32_t idx = g_aniTelIdx.fetch_add(1);
+	char* slot = g_aniTelRing[idx % kAniTelRingSize];
+	if(cardCode != 0) {
+		std::snprintf(slot, 96, "%s(%u)", tag, static_cast<unsigned>(cardCode));
+	} else {
+		std::snprintf(slot, 96, "%s", tag);
+	}
+}
+
+void Game::InstallCrashHandlers() {
+	std::signal(SIGSEGV, AniCrashSignalHandler);
+	std::signal(SIGABRT, AniCrashSignalHandler);
+	std::signal(SIGFPE, AniCrashSignalHandler);
+	std::signal(SIGILL, AniCrashSignalHandler);
+#ifdef SIGBUS
+	std::signal(SIGBUS, AniCrashSignalHandler);
+#endif
+}
+
+void Game::UploadPendingCrashReport() {
+	std::ifstream f("last_crash.txt");
+	if(!f.is_open()) return;
+	nlohmann::json payload;
+	payload["plataforma"] =
+#if EDOPRO_ANDROID
+		"ANDROID";
+#elif EDOPRO_IOS
+		"IOS";
+#else
+		"PC";
+#endif
+	payload["version"] = "1.0.0";
+	payload["tipo"] = "CRASH";
+	payload["detalle"] = "Reporte automatico tras cierre inesperado anterior";
+	std::string line;
+	while(std::getline(f, line)) {
+		if(!line.empty() && line.back() == '\r') line.pop_back();
+		auto pos = line.find('=');
+		if(pos == std::string::npos) continue;
+		std::string k = line.substr(0, pos);
+		std::string v = line.substr(pos + 1);
+		if(k == "TIPO") payload["tipo"] = v;
+		else if(k == "SENAL") payload["senal"] = v;
+		else if(k == "USUARIO") payload["usuario"] = v;
+		else if(k == "MODO") payload["modo"] = v;
+		else if(k == "ULTIMO_MSG") payload["ultimoMsg"] = v;
+		else if(k == "ULTIMA_CARTA") {
+			try { payload["ultimaCarta"] = static_cast<uint32_t>(std::stoul(v)); } catch(...) { payload["ultimaCarta"] = 0; }
+		}
+		else if(k == "BREADCRUMBS") payload["breadcrumbs"] = v;
+	}
+	f.close();
+	std::remove("last_crash.txt");
+	AniSendTelemetryAsync(std::move(payload));
+}
+
+void Game::ReportClientTelemetry(const char* tipo, const char* senal, const char* detalle) {
+	nlohmann::json payload;
+	std::string usr;
+	for(wchar_t c : loggedInUser) {
+		if(c >= 32 && c < 127) usr.push_back(static_cast<char>(c));
+	}
+	payload["usuario"] = !usr.empty() ? usr : (g_aniTelUser[0] ? std::string(g_aniTelUser) : std::string("Anonimo"));
+	payload["plataforma"] =
+#if EDOPRO_ANDROID
+		"ANDROID";
+#elif EDOPRO_IOS
+		"IOS";
+#else
+		"PC";
+#endif
+	payload["version"] = "1.0.0";
+	payload["tipo"] = tipo ? tipo : "ERROR";
+	payload["modo"] = isAdventureMode ? "NPC" : (dInfo.isInDuel ? "PVP" : (dInfo.isInLobby ? "LOBBY" : "MENU"));
+	payload["senal"] = senal ? senal : "";
+	payload["ultimoMsg"] = g_aniTelLastMsg;
+	payload["ultimaCarta"] = g_aniTelLastCard.load();
+	std::string crumbs;
+	uint32_t total = g_aniTelIdx.load();
+	uint32_t count = total < static_cast<uint32_t>(kAniTelRingSize) ? total : static_cast<uint32_t>(kAniTelRingSize);
+	uint32_t start = total - count;
+	for(uint32_t i = 0; i < count; ++i) {
+		const char* item = g_aniTelRing[(start + i) % kAniTelRingSize];
+		if(item[0]) {
+			if(!crumbs.empty()) crumbs += " | ";
+			crumbs += item;
+		}
+	}
+	payload["breadcrumbs"] = crumbs;
+	payload["detalle"] = detalle ? detalle : "";
+	AniSendTelemetryAsync(std::move(payload));
 }
 
 }

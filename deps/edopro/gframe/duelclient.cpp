@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <cstdio>
 #include <fstream>
 #include "config.h"
 #if EDOPRO_WINDOWS
@@ -326,6 +327,9 @@ catch(...) { what = def; }
 		connect_state |= 0x2;
 	} else if (events & (BEV_EVENT_EOF | BEV_EVENT_ERROR)) {
 		if(!is_closing) {
+			if(mainGame && mainGame->dInfo.isInDuel) {
+				mainGame->ReportClientTelemetry("ERROR", (events & BEV_EVENT_ERROR) ? "NET_ERROR" : "NET_EOF", "Desconexion inesperada durante duelo");
+			}
 			std::vector<uint8_t> tmp;
 			tmp.resize(2);
 			tmp[0] = INTERNAL_HANDLE_CONNECTION_END;
@@ -656,6 +660,7 @@ void DuelClient::HandleSTOCPacketLanAsync(const std::vector<uint8_t>& data) {
 		break;
 	}
 	case STOC_SELECT_HAND: {
+		if(mainGame) mainGame->PushDuelBreadcrumb("STOC_SELECT_HAND");
 		std::lock_guard lock(mainGame->gMutex);
 		if(mainGame->gSettings.chkAutoRPS && mainGame->gSettings.chkAutoRPS->isChecked()) {
 			mainGame->dField.SendRPSResult(std::uniform_int_distribution<>(1, 3)(rnd));
@@ -753,6 +758,7 @@ void DuelClient::HandleSTOCPacketLanAsync(const std::vector<uint8_t>& data) {
 		break;
 	}
 	case STOC_JOIN_GAME: {
+		if(mainGame) mainGame->PushDuelBreadcrumb("STOC_JOIN_GAME");
 		temp_ver = 0;
 		auto pkt = BufferIO::getStruct<STOC_JoinGame>(pdata, len);
 		mainGame->dInfo.isInLobby = true;
@@ -1165,6 +1171,7 @@ void DuelClient::HandleSTOCPacketLanAsync(const std::vector<uint8_t>& data) {
 		break;
 	}
 	case STOC_DUEL_START: {
+		if(mainGame) mainGame->PushDuelBreadcrumb("STOC_DUEL_START");
 		std::unique_lock<epro::mutex> lock(mainGame->gMutex);
 		try {
 			std::ofstream logFile("duel.log", std::ios::trunc);
@@ -1535,6 +1542,11 @@ inline std::unique_lock<epro::mutex> LockIf() {
 	return std::unique_lock<epro::mutex>();
 }
 int DuelClient::ClientAnalyze(const uint8_t* msg, uint32_t len) {
+	if(len > 0 && mainGame) {
+		char msgTag[24];
+		std::snprintf(msgTag, sizeof(msgTag), "MSG_%u", static_cast<unsigned>(msg[0]));
+		mainGame->PushDuelBreadcrumb(msgTag);
+	}
 	auto& curMsg = mainGame->dInfo.curMsg;
 	auto PerformQueuedPanelConfirm = [&] {
 		if(mainGame->dField.queued_panel_confirm_cards.empty())
@@ -3332,6 +3344,7 @@ int DuelClient::ClientAnalyze(const uint8_t* msg, uint32_t len) {
 	}
 	case MSG_MOVE: {
 		const auto code = BufferIO::Read<uint32_t>(pbuf);
+		if(mainGame) mainGame->PushDuelBreadcrumb("MSG_MOVE", code);
 		CoreUtils::loc_info previous = CoreUtils::ReadLocInfo(pbuf, mainGame->dInfo.compat_mode);
 		previous.controler = mainGame->LocalPlayer(previous.controler);
 		CoreUtils::loc_info current = CoreUtils::ReadLocInfo(pbuf, mainGame->dInfo.compat_mode);
@@ -3527,6 +3540,7 @@ int DuelClient::ClientAnalyze(const uint8_t* msg, uint32_t len) {
 		return true;
 	}
 	case MSG_SET: {
+		if(mainGame) mainGame->PushDuelBreadcrumb("MSG_SET");
 		Play(SoundManager::SFX::SET);
 		/*const auto code = BufferIO::Read<uint32_t>(pbuf);*/
 		/*CoreUtils::loc_info info = CoreUtils::ReadLocInfo(pbuf, mainGame->dInfo.compat_mode);*/
@@ -3639,6 +3653,7 @@ int DuelClient::ClientAnalyze(const uint8_t* msg, uint32_t len) {
 	}
 	case MSG_CHAINING: {
 		const auto code = BufferIO::Read<uint32_t>(pbuf);
+		if(mainGame) mainGame->PushDuelBreadcrumb("MSG_CHAINING", code);
 		if (!PlayChant(SoundManager::CHANT::ACTIVATE, code))
 			Play(SoundManager::SFX::ACTIVATE);
 		CoreUtils::loc_info info = CoreUtils::ReadLocInfo(pbuf, mainGame->dInfo.compat_mode);

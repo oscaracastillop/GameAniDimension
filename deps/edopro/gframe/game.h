@@ -1664,6 +1664,10 @@ public:
 	void OpenAttendanceEvent();
 	void LoadAttendanceEvent();
 	void ClaimAttendanceDay(int dia);
+	void PushDuelBreadcrumb(const char* tag, uint32_t cardCode = 0);
+	void ReportClientTelemetry(const char* tipo, const char* senal, const char* detalle);
+	void UploadPendingCrashReport();
+	void InstallCrashHandlers();
 
 	// 4e. Orbes de Esencia Screen
 	irr::gui::IGUIStaticText* wOrbsEvent{ nullptr };
