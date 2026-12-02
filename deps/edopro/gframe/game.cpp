@@ -9940,6 +9940,7 @@ void Game::OpenRankingMenu() {
 	auto pvpResp = CallSessionApi("/api/ranking/pvp", sessionToken);
 	if(pvpResp.value("success", false)) {
 		if(stRankPvpTitle) {
+			std::wstring sName = (pvpResp.contains("temporada") && pvpResp["temporada"].is_object())
 				? BufferIO::DecodeUTF8(SafeJsonStr(pvpResp["temporada"], "nombre", ""))
 				: L"";
 			stRankPvpTitle->setText(sName.empty() ? L"RANKING PVP (TEMPORADA)" : epro::format(L"RANKING PVP - {}", sName).c_str());
