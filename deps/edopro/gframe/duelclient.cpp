@@ -657,12 +657,12 @@ void DuelClient::HandleSTOCPacketLanAsync(const std::vector<uint8_t>& data) {
 	}
 	case STOC_SELECT_HAND: {
 		std::lock_guard lock(mainGame->gMutex);
-		if(mainGame->gSettings.chkAutoRPS->isChecked()) {
+		if(mainGame->gSettings.chkAutoRPS && mainGame->gSettings.chkAutoRPS->isChecked()) {
 			mainGame->dField.SendRPSResult(std::uniform_int_distribution<>(1, 3)(rnd));
 		} else {
 			mainGame->HideAllEcosystemScreens();
 			mainGame->ShowTopNavBar(false);
-			mainGame->wHand->setVisible(true);
+			if(mainGame->wHand) mainGame->wHand->setVisible(true);
 		}
 		break;
 	}
@@ -1173,11 +1173,13 @@ void DuelClient::HandleSTOCPacketLanAsync(const std::vector<uint8_t>& data) {
 				logFile.flush();
 			}
 		} catch(...) {}
-		if(mainGame->isAdventureMode) {
+		if(mainGame->isAdventureMode && mainGame->wAdventureMode) {
 			mainGame->wAdventureMode->setVisible(false);
 		}
-		mainGame->HideElement(mainGame->wHostPrepare);
-		mainGame->HideElement(mainGame->gBot.window);
+		if(mainGame->wHostPrepare && mainGame->wHostPrepare->isVisible())
+			mainGame->HideElement(mainGame->wHostPrepare);
+		if(mainGame->gBot.window && mainGame->gBot.window->isVisible())
+			mainGame->HideElement(mainGame->gBot.window);
 		if (mainGame->wHostPrepareL) mainGame->wHostPrepareL->setVisible(false);
 		if (mainGame->wHostPrepareR) mainGame->wHostPrepareR->setVisible(false);
 		mainGame->WaitFrameSignal(11, lock);
@@ -4172,7 +4174,7 @@ int DuelClient::ClientAnalyze(const uint8_t* msg, uint32_t len) {
 		std::unique_lock<epro::mutex> lock(mainGame->gMutex);
 		mainGame->HideAllEcosystemScreens();
 			mainGame->ShowTopNavBar(false);
-			mainGame->wHand->setVisible(true);
+			if(mainGame->wHand) mainGame->wHand->setVisible(true);
 		return false;
 	}
 	case MSG_HAND_RES: {
