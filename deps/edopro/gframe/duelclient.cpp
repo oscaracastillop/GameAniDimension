@@ -989,28 +989,28 @@ void DuelClient::HandleSTOCPacketLanAsync(const std::vector<uint8_t>& data) {
 		mainGame->cbDeckSelect->setEnabled(true);
 		if(mainGame->isAdventureMode) {
 			// In adventure mode, do NOT show host preparation lobby or chat
-			mainGame->HideElement(mainGame->wHostPrepare);
+			if (mainGame->wHostPrepare) mainGame->wHostPrepare->setVisible(false);
 			if (mainGame->wHostPrepareL) mainGame->wHostPrepareL->setVisible(false);
 			if (mainGame->wHostPrepareR) mainGame->wHostPrepareR->setVisible(false);
-			mainGame->HideElement(mainGame->gBot.window);
-			mainGame->btnHostPrepStart->setVisible(false);
-			mainGame->btnHostPrepReady->setVisible(false);
-			mainGame->btnHostPrepNotReady->setVisible(false);
-			mainGame->wChat->setVisible(false);
+			if (mainGame->gBot.window) mainGame->gBot.window->setVisible(false);
+			if (mainGame->btnHostPrepStart) mainGame->btnHostPrepStart->setVisible(false);
+			if (mainGame->btnHostPrepReady) mainGame->btnHostPrepReady->setVisible(false);
+			if (mainGame->btnHostPrepNotReady) mainGame->btnHostPrepNotReady->setVisible(false);
+			if (mainGame->wChat) mainGame->wChat->setVisible(false);
 
 			mainGame->deckBuilder.SetCurrentDeckFromFile(Utils::ToPathString(mainGame->selectedAdventureUserDeckName), false, RITUAL_LOCATION::MAIN);
 			const auto& deck = mainGame->deckBuilder.GetCurrentDeck();
-			uint8_t deckbuf[0xf000];
-			auto* pdeck = deckbuf;
+			std::vector<uint8_t> deckbuf(0xf000);
+			auto* pdeck = deckbuf.data();
 			BufferIO::Write<uint32_t>(pdeck, static_cast<uint32_t>(deck.main.size() + deck.extra.size()));
 			BufferIO::Write<uint32_t>(pdeck, static_cast<uint32_t>(deck.side.size()));
 			for(const auto& pcard : deck.main)
-				BufferIO::Write<uint32_t>(pdeck, pcard->code);
+				if(pcard) BufferIO::Write<uint32_t>(pdeck, pcard->code);
 			for(const auto& pcard : deck.extra)
-				BufferIO::Write<uint32_t>(pdeck, pcard->code);
+				if(pcard) BufferIO::Write<uint32_t>(pdeck, pcard->code);
 			for(const auto& pcard : deck.side)
-				BufferIO::Write<uint32_t>(pdeck, pcard->code);
-			DuelClient::SendBufferToServer(CTOS_UPDATE_DECK, deckbuf, pdeck - deckbuf);
+				if(pcard) BufferIO::Write<uint32_t>(pdeck, pcard->code);
+			DuelClient::SendBufferToServer(CTOS_UPDATE_DECK, deckbuf.data(), pdeck - deckbuf.data());
 			gdeckManager->sent_deck = mainGame->deckBuilder.GetCurrentDeck();
 			DuelClient::SendPacketToServer(CTOS_HS_READY);
 
