@@ -1515,10 +1515,9 @@ void Game::Initialize() {
 		stRoomListTitle->setOverrideFont(loginTitleFont);
 
 	stRoomListDesc = env->addStaticText(L"Lobby multijugador online. Crea o \u00FAnete a salas de duelo PvP o partidas clasificatorias.", Scale(10, 6, 1014, 36), false, false, wRoomListPlaceholder);
-	stRoomListDesc->setTextAlignment(irr::gui::EGUIA_UPPERLEFT, irr::gui::EGUIA_CENTER);
-	stRoomListDesc->setOverrideColor(irr::video::SColor(255, 148, 163, 184));
-	if(loginDescFont)
-		stRoomListDesc->setOverrideFont(loginDescFont);
+	stRoomListDesc->setVisible(false);
+	btnRoomListHelp = env->addButton(irr::core::recti(0, 0, 34, 34), wRoomListPlaceholder, BUTTON_ROOM_LIST_HELP, L"?");
+	if(loginCardDescFont) btnRoomListHelp->setOverrideFont(loginCardDescFont);
 
 	pnlRoomBlock1 = env->addStaticText(L"", Scale(10, 42, 320, 142), true, false, wRoomListPlaceholder, -1, true);
 	pnlRoomBlock1->setBackgroundColor(irr::video::SColor(185, 10, 15, 28));
@@ -1556,37 +1555,31 @@ void Game::Initialize() {
 	//Scale(392, 55, 532, 80)
 	ebOnlineTeam1 = env->addEditBox(L"0", Scale(140 + (392 - 140), 55, 170 + (392 - 140), 80), true, wRoomListPlaceholder, EDITBOX_TEAM_COUNT);
 	ebOnlineTeam1->setTextAlignment(irr::gui::EGUIA_CENTER, irr::gui::EGUIA_CENTER);
-	stVersus = env->addStaticText(gDataManager->GetSysString(1380).data(), Scale(175 + (392 - 140), 55, 195 + (392 - 140), 80), true, false, wRoomListPlaceholder);
-	defaultStrings.emplace_back(stVersus, 1380);
+	stVersus = env->addStaticText(L"vs.", Scale(175 + (392 - 140), 55, 195 + (392 - 140), 80), true, false, wRoomListPlaceholder);
 	stVersus->setTextAlignment(irr::gui::EGUIA_CENTER, irr::gui::EGUIA_CENTER);
 	stVersus->setOverrideColor(roomlistcolor);
 	ebOnlineTeam2 = env->addEditBox(L"0", Scale(200 + (392 - 140), 55, 230 + (392 - 140), 80), true, wRoomListPlaceholder, EDITBOX_TEAM_COUNT);
 	ebOnlineTeam2->setTextAlignment(irr::gui::EGUIA_CENTER, irr::gui::EGUIA_CENTER);
-	stBestof = env->addStaticText(gDataManager->GetSysString(1381).data(), Scale(235 + (392 - 140), 55, 280 + (392 - 140), 80), true, false, wRoomListPlaceholder);
-	defaultStrings.emplace_back(stBestof, 1381);
+	stBestof = env->addStaticText(L"Mejor de", Scale(235 + (392 - 140), 55, 280 + (392 - 140), 80), true, false, wRoomListPlaceholder);
 	stBestof->setTextAlignment(irr::gui::EGUIA_CENTER, irr::gui::EGUIA_CENTER);
 	stBestof->setOverrideColor(roomlistcolor);
 	ebOnlineBestOf = env->addEditBox(L"0", Scale(285 + (392 - 140), 55, 315 + (392 - 140), 80), true, wRoomListPlaceholder, EDITBOX_NUMERIC);
 	ebOnlineBestOf->setTextAlignment(irr::gui::EGUIA_CENTER, irr::gui::EGUIA_CENTER);
-	btnFilterRelayMode = env->addButton(Scale(325 + (392 - 140), 55, 370 + (392 - 140), 80), wRoomListPlaceholder, BUTTON_FILTER_RELAY, gDataManager->GetSysString(1247).data());
-	defaultStrings.emplace_back(btnFilterRelayMode, 1247);
+	btnFilterRelayMode = env->addButton(Scale(325 + (392 - 140), 55, 370 + (392 - 140), 80), wRoomListPlaceholder, BUTTON_FILTER_RELAY, L"Relevo");
 	btnFilterRelayMode->setIsPushButton(true);
 
 	//filter rooms textbox
-	ebRoomNameText = env->addStaticText(gDataManager->GetSysString(2021).data(), Scale(572, 30, 682, 50), false, false, wRoomListPlaceholder); //2021 = Filter:
-	defaultStrings.emplace_back(ebRoomNameText, 2021);
+	ebRoomNameText = env->addStaticText(L"Filtro:", Scale(572, 30, 682, 50), false, false, wRoomListPlaceholder);
 	ebRoomNameText->setOverrideColor(roomlistcolor);
 	ebRoomName = env->addEditBox(L"", Scale(642, 25, 782, 50), true, wRoomListPlaceholder, EDIT_ONLINE_ROOM_NAME); //filter textbox
 	ebRoomName->setTextAlignment(irr::gui::EGUIA_CENTER, irr::gui::EGUIA_CENTER);
 
 	//show locked rooms checkbox
-	chkShowPassword = irr::gui::CGUICustomCheckBox::addCustomCheckBox(false, env, Scale(642, 55, 1024, 80), wRoomListPlaceholder, CHECK_SHOW_LOCKED_ROOMS, gDataManager->GetSysString(1994).data());
-	defaultStrings.emplace_back(chkShowPassword, 1994);
+	chkShowPassword = irr::gui::CGUICustomCheckBox::addCustomCheckBox(false, env, Scale(642, 55, 1024, 80), wRoomListPlaceholder, CHECK_SHOW_LOCKED_ROOMS, L"Mostrar salas con clave");
 	((irr::gui::CGUICustomCheckBox*)chkShowPassword)->setColor(roomlistcolor);
 
 	//show active rooms checkbox
-	chkShowActiveRooms = irr::gui::CGUICustomCheckBox::addCustomCheckBox(false, env, Scale(642, 85, 1024, 110), wRoomListPlaceholder, CHECK_SHOW_ACTIVE_ROOMS, gDataManager->GetSysString(1985).data());
-	defaultStrings.emplace_back(chkShowActiveRooms, 1985);
+	chkShowActiveRooms = irr::gui::CGUICustomCheckBox::addCustomCheckBox(false, env, Scale(642, 85, 1024, 110), wRoomListPlaceholder, CHECK_SHOW_ACTIVE_ROOMS, L"Mostrar salas iniciadas");
 	((irr::gui::CGUICustomCheckBox*)chkShowActiveRooms)->setColor(roomlistcolor);
 
 	//show all rooms in a table
@@ -1594,13 +1587,13 @@ void Game::Initialize() {
 	roomListTable->setResizableColumns(true);
 	//roomListTable->setAlignment(EGUIA_UPPERLEFT, irr::gui::EGUIA_LOWERRIGHT, irr::gui::EGUIA_UPPERLEFT, irr::gui::EGUIA_LOWERRIGHT);
 	roomListTable->addColumn(L" ");//lock
-	roomListTable->addColumn(gDataManager->GetSysString(1225).data());//Allowed Cards:
-	roomListTable->addColumn(gDataManager->GetSysString(1227).data());//Duel Mode:
-	roomListTable->addColumn(gDataManager->GetSysString(1236).data());//master rule
-	roomListTable->addColumn(gDataManager->GetSysString(1226).data());//Forbidden List:
-	roomListTable->addColumn(gDataManager->GetSysString(2030).data());//Players:
-	roomListTable->addColumn(gDataManager->GetSysString(2024).data());//Notes:
-	roomListTable->addColumn(gDataManager->GetSysString(1988).data());//Status
+	roomListTable->addColumn(L"Cartas:");
+	roomListTable->addColumn(L"Modo:");
+	roomListTable->addColumn(L"Regla");
+	roomListTable->addColumn(L"Banlist:");
+	roomListTable->addColumn(L"Jugadores:");
+	roomListTable->addColumn(L"Notas:");
+	roomListTable->addColumn(L"Estado");
 	roomListTable->setColumnWidth(0, Scale(30));  // lock
 	roomListTable->setColumnWidth(1, Scale(110)); // Allowed Cards:
 	roomListTable->setColumnWidth(2, Scale(150)); // Duel Mode:
@@ -1782,10 +1775,10 @@ void Game::PopulateGameHostWindows() {
 		if(wtcCreateHost->getTabControl())
 			wtcCreateHost->getTabControl()->setTabHeight(0);
 
-		defaultStrings.emplace_back(env->addStaticText(gDataManager->GetSysString(1226).data(), Scale(18, 12, 150, 32), false, false, tDuelSettings), 1226);
-		cbHostLFList = AddComboBox(env, Scale(155, 8, 480, 33), tDuelSettings, COMBOBOX_HOST_LFLIST);
-		defaultStrings.emplace_back(env->addStaticText(gDataManager->GetSysString(1225).data(), Scale(18, 42, 150, 62), false, false, tDuelSettings), 1225);
-		cbRule = AddComboBox(env, Scale(155, 38, 480, 63), tDuelSettings);
+		env->addStaticText(L"Lista Prohibidas:", Scale(18, 12, 182, 32), false, false, tDuelSettings);
+		cbHostLFList = AddComboBox(env, Scale(190, 8, 535, 33), tDuelSettings, COMBOBOX_HOST_LFLIST);
+		env->addStaticText(L"Cartas Permitidas:", Scale(18, 42, 182, 62), false, false, tDuelSettings);
+		cbRule = AddComboBox(env, Scale(190, 38, 535, 63), tDuelSettings);
 		ReloadCBRule();
 				{
 			irr::s32 todoIdx = 2;
@@ -1797,43 +1790,40 @@ void Game::PopulateGameHostWindows() {
 			cbRule->setEnabled(false);
 		}
 
-		defaultStrings.emplace_back(env->addStaticText(gDataManager->GetSysString(1227).data(), Scale(18, 72, 150, 92), false, false, tDuelSettings), 1227);
+		env->addStaticText(L"Modo de Duelo:", Scale(18, 72, 182, 92), false, false, tDuelSettings);
 #define WStr(i) epro::to_wstring<int>(i).data()
-		ebTeam1 = env->addEditBox(WStr(gGameConfig->team1count), Scale(155, 68, 188, 93), true, tDuelSettings, EDITBOX_TEAM_COUNT);
+		ebTeam1 = env->addEditBox(WStr(gGameConfig->team1count), Scale(190, 68, 224, 93), true, tDuelSettings, EDITBOX_TEAM_COUNT);
 		ebTeam1->setTextAlignment(irr::gui::EGUIA_CENTER, irr::gui::EGUIA_CENTER);
-		auto vsstring = env->addStaticText(gDataManager->GetSysString(1380).data(), Scale(192, 68, 214, 93), false, false, tDuelSettings);
-		defaultStrings.emplace_back(vsstring, 1380);
+		auto vsstring = env->addStaticText(L"vs.", Scale(228, 68, 250, 93), false, false, tDuelSettings);
 		vsstring->setTextAlignment(irr::gui::EGUIA_CENTER, irr::gui::EGUIA_CENTER);
-		ebTeam2 = env->addEditBox(WStr(gGameConfig->team2count), Scale(218, 68, 251, 93), true, tDuelSettings, EDITBOX_TEAM_COUNT);
+		ebTeam2 = env->addEditBox(WStr(gGameConfig->team2count), Scale(254, 68, 288, 93), true, tDuelSettings, EDITBOX_TEAM_COUNT);
 		ebTeam2->setTextAlignment(irr::gui::EGUIA_CENTER, irr::gui::EGUIA_CENTER);
-		vsstring = env->addStaticText(gDataManager->GetSysString(1381).data(), Scale(258, 68, 322, 93), false, false, tDuelSettings);
-		defaultStrings.emplace_back(vsstring, 1381);
+		vsstring = env->addStaticText(L"Mejor de", Scale(296, 68, 370, 93), false, false, tDuelSettings);
 		vsstring->setTextAlignment(irr::gui::EGUIA_UPPERLEFT, irr::gui::EGUIA_CENTER);
-		ebBestOf = env->addEditBox(WStr(gGameConfig->bestOf), Scale(325, 68, 360, 93), true, tDuelSettings, EDITBOX_NUMERIC);
+		ebBestOf = env->addEditBox(WStr(gGameConfig->bestOf), Scale(374, 68, 412, 93), true, tDuelSettings, EDITBOX_NUMERIC);
 		ebBestOf->setTextAlignment(irr::gui::EGUIA_CENTER, irr::gui::EGUIA_CENTER);
-		btnRelayMode = env->addButton(Scale(372, 68, 480, 93), tDuelSettings, -1, gDataManager->GetSysString(1247).data());
-		defaultStrings.emplace_back(btnRelayMode, 1247);
+		btnRelayMode = env->addButton(Scale(424, 68, 535, 93), tDuelSettings, -1, L"Relevo");
 		btnRelayMode->setIsPushButton(true);
 		btnRelayMode->setPressed(gGameConfig->relayDuel);
 
-		defaultStrings.emplace_back(env->addStaticText(gDataManager->GetSysString(1237).data(), Scale(18, 102, 150, 122), false, false, tDuelSettings), 1237);
-		ebTimeLimit = env->addEditBox(WStr(gGameConfig->timeLimit), Scale(155, 98, 225, 123), true, tDuelSettings, EDITBOX_NUMERIC);
+		env->addStaticText(L"Tiempo L\u00EDmite:", Scale(18, 102, 182, 122), false, false, tDuelSettings);
+		ebTimeLimit = env->addEditBox(WStr(gGameConfig->timeLimit), Scale(190, 98, 260, 123), true, tDuelSettings, EDITBOX_NUMERIC);
 		ebTimeLimit->setTextAlignment(irr::gui::EGUIA_CENTER, irr::gui::EGUIA_CENTER);
-		defaultStrings.emplace_back(env->addStaticText(gDataManager->GetSysString(1236).data(), Scale(240, 102, 295, 122), false, false, tDuelSettings), 1236);
-		cbDuelRule = AddComboBox(env, Scale(300, 98, 480, 123), tDuelSettings, COMBOBOX_DUEL_RULE);
+		env->addStaticText(L"Regla:", Scale(276, 102, 336, 122), false, false, tDuelSettings);
+		cbDuelRule = AddComboBox(env, Scale(342, 98, 535, 123), tDuelSettings, COMBOBOX_DUEL_RULE);
 		cbDuelRule->setEnabled(false);
 
-		env->addStaticText(L"Tipo de Duelo:", Scale(18, 132, 150, 152), false, false, tDuelSettings);
-		cbHostDuelType = AddComboBox(env, Scale(155, 128, 390, 153), tDuelSettings);
+		env->addStaticText(L"Tipo de Duelo:", Scale(18, 132, 182, 152), false, false, tDuelSettings);
+		cbHostDuelType = AddComboBox(env, Scale(190, 128, 435, 153), tDuelSettings);
 		cbHostDuelType->addItem(L"Amistoso (Sin premios)", 0);
 		cbHostDuelType->addItem(L"Ranked (Con EXP/SS)", 1);
 		cbHostDuelType->setSelected(1);
 
-		env->addStaticText(L"Nivel M\u00EDn / M\u00E1x:", Scale(18, 162, 150, 182), false, false, tDuelSettings);
-		ebHostMinLevel = env->addEditBox(L"1", Scale(155, 158, 215, 183), true, tDuelSettings, EDITBOX_NUMERIC);
+		env->addStaticText(L"Nivel M\u00EDn / M\u00E1x:", Scale(18, 162, 182, 182), false, false, tDuelSettings);
+		ebHostMinLevel = env->addEditBox(L"1", Scale(190, 158, 250, 183), true, tDuelSettings, EDITBOX_NUMERIC);
 		ebHostMinLevel->setTextAlignment(irr::gui::EGUIA_CENTER, irr::gui::EGUIA_CENTER);
-		env->addStaticText(L"a", Scale(220, 162, 236, 182), false, false, tDuelSettings)->setTextAlignment(irr::gui::EGUIA_CENTER, irr::gui::EGUIA_CENTER);
-		ebHostMaxLevel = env->addEditBox(L"300", Scale(240, 158, 300, 183), true, tDuelSettings, EDITBOX_NUMERIC);
+		env->addStaticText(L"a", Scale(256, 162, 274, 182), false, false, tDuelSettings)->setTextAlignment(irr::gui::EGUIA_CENTER, irr::gui::EGUIA_CENTER);
+		ebHostMaxLevel = env->addEditBox(L"300", Scale(280, 158, 345, 183), true, tDuelSettings, EDITBOX_NUMERIC);
 		ebHostMaxLevel->setTextAlignment(irr::gui::EGUIA_CENTER, irr::gui::EGUIA_CENTER);
 
 		// Opciones internas ocultas con valores por defecto intactos
@@ -1880,23 +1870,19 @@ void Game::PopulateGameHostWindows() {
 		btnRuleCards->setVisible(false);
 		btnRuleCards->setEnabled(false);
 
-		defaultStrings.emplace_back(env->addStaticText(gDataManager->GetSysString(1235).data(), Scale(18, 276, 150, 296), false, false, tDuelSettings), 1235);
-		ebServerPass = env->addEditBox(L"", Scale(155, 272, 345, 297), true, tDuelSettings);
+		env->addStaticText(L"Contrase\u00F1a:", Scale(18, 276, 182, 296), false, false, tDuelSettings);
+		ebServerPass = env->addEditBox(L"", Scale(190, 272, 395, 297), true, tDuelSettings);
 		ebServerPass->setTextAlignment(irr::gui::EGUIA_CENTER, irr::gui::EGUIA_CENTER);
 
-		btnHostConfirm = env->addButton(Scale(365, 280, 480, 312), tDuelSettings, BUTTON_HOST_CONFIRM, gDataManager->GetSysString(1211).data());
-		defaultStrings.emplace_back(btnHostConfirm, 1211);
-		btnHostCancel = env->addButton(Scale(365, 322, 480, 354), tDuelSettings, BUTTON_HOST_CANCEL, gDataManager->GetSysString(1212).data());
-		defaultStrings.emplace_back(btnHostCancel, 1212);
+		btnHostConfirm = env->addButton(Scale(415, 276, 535, 308), tDuelSettings, BUTTON_HOST_CONFIRM, L"Aceptar");
+		btnHostCancel = env->addButton(Scale(415, 318, 535, 350), tDuelSettings, BUTTON_HOST_CANCEL, L"Cancelar");
 
-		stHostPort = env->addStaticText(gDataManager->GetSysString(1238).data(), Scale(18, 336, 150, 356), false, false, tDuelSettings);
-		defaultStrings.emplace_back(stHostPort, 1238);
-		ebHostPort = env->addEditBox(gGameConfig->serverport.data(), Scale(155, 332, 345, 357), true, tDuelSettings, EDITBOX_PORT_BOX);
+		stHostPort = env->addStaticText(L"Puerto:", Scale(18, 336, 182, 356), false, false, tDuelSettings);
+		ebHostPort = env->addEditBox(gGameConfig->serverport.data(), Scale(190, 332, 395, 357), true, tDuelSettings, EDITBOX_PORT_BOX);
 		ebHostPort->setTextAlignment(irr::gui::EGUIA_CENTER, irr::gui::EGUIA_CENTER);
-		stHostNotes = env->addStaticText(gDataManager->GetSysString(2024).data(), Scale(18, 336, 150, 356), false, false, tDuelSettings);
-		defaultStrings.emplace_back(stHostNotes, 2024);
+		stHostNotes = env->addStaticText(L"Notas:", Scale(18, 336, 182, 356), false, false, tDuelSettings);
 		stHostNotes->setVisible(false);
-		ebHostNotes = env->addEditBox(L"", Scale(155, 332, 345, 357), true, tDuelSettings);
+		ebHostNotes = env->addEditBox(L"", Scale(190, 332, 395, 357), true, tDuelSettings);
 		ebHostNotes->setTextAlignment(irr::gui::EGUIA_CENTER, irr::gui::EGUIA_CENTER);
 		ebHostNotes->setVisible(false);
 
@@ -6937,11 +6923,11 @@ void Game::ResizeEconomyScreens() {
 		wStoreDonations->setRelativePosition(irr::core::recti(0, 0, W, H));
 		placeHeaderHelp(stStoreDonTitle, Scale(520), btnStoreDonHelp, stStoreDonDesc);
 		btnStoreDonBack->setRelativePosition(irr::core::recti(W - pad - Scale(165), topY + Scale(2), W - pad, topY + Scale(36)));
-		const irr::s32 gridTop = topY + Scale(64);
+		const irr::s32 gridTop = topY + Scale(52);
 		const irr::s32 gap = Scale(12);
 		const irr::s32 cardW = (W - 2 * pad - 4 * gap) / 5;
-		const irr::s32 availH = std::max<irr::s32>(Scale(250), botY - gridTop);
-		const irr::s32 cardH = std::min<irr::s32>(Scale(400), availH);
+		const irr::s32 availH = std::max<irr::s32>(Scale(250), botY - gridTop - Scale(8));
+		const irr::s32 cardH = std::min<irr::s32>(Scale(540), availH);
 		const irr::s32 cy = gridTop + (availH - cardH) / 2;
 		for(int di = 0; di < 5; ++di) {
 			irr::s32 cx = pad + di * (cardW + gap);
@@ -7075,12 +7061,12 @@ void Game::ResizeEconomyScreens() {
 		btnStoreVipBack->setRelativePosition(irr::core::recti(W - pad - Scale(165), topY + Scale(2), W - pad, topY + Scale(36)));
 		stStoreVipActive->setRelativePosition(irr::core::recti(pad + Scale(375), topY + Scale(4), W - pad - Scale(178), topY + Scale(34)));
 
-		const irr::s32 gridTop = topY + Scale(64);
+		const irr::s32 gridTop = topY + Scale(52);
 		const irr::s32 gap = Scale(12);
 		const int vipCnt = std::max(1, std::min(6, (int)storeVips.size()));
 		const irr::s32 cardW = (W - 2 * pad - (vipCnt - 1) * gap) / vipCnt;
-		const irr::s32 availH = std::max<irr::s32>(Scale(250), botY - gridTop);
-		const irr::s32 cardH = std::min<irr::s32>(Scale(380), availH);
+		const irr::s32 availH = std::max<irr::s32>(Scale(250), botY - gridTop - Scale(8));
+		const irr::s32 cardH = std::min<irr::s32>(Scale(540), availH);
 		const irr::s32 cy = gridTop + (availH - cardH) / 2;
 		for(int i = 0; i < 6; ++i) {
 			irr::s32 cx = pad + i * (cardW + gap);
@@ -7134,7 +7120,8 @@ void Game::ResizeEconomyScreens() {
 				if(artW > maxArtW) { artW = maxArtW; artH = (artW * 254) / 177; }
 				if(imgCardCardArts[i]) imgCardCardArts[i]->setRelativePosition(irr::core::recti((cardW - artW) / 2, Scale(4), (cardW + artW) / 2, Scale(4) + artH));
 				if(stCardCardTitles[i]) {
-					stCardCardTitles[i]->setRelativePosition(irr::core::recti(Scale(4), cardH - Scale(88), cardW - Scale(4), cardH - Scale(62)));
+					stCardCardTitles[i]->setWordWrap(true);
+					stCardCardTitles[i]->setRelativePosition(irr::core::recti(Scale(4), cardH - Scale(104), cardW - Scale(4), cardH - Scale(60)));
 					wCardCards[i]->bringToFront(stCardCardTitles[i]);
 				}
 				if(stCardCardMeta[i]) {
@@ -7191,7 +7178,8 @@ void Game::ResizeEconomyScreens() {
 					wPackCards[i]->bringToFront(stPackCardDescs[i]);
 				}
 				if(stPackCardTitles[i]) {
-					stPackCardTitles[i]->setRelativePosition(irr::core::recti(Scale(8), cardH - Scale(96), cardW - Scale(8), cardH - Scale(62)));
+					stPackCardTitles[i]->setWordWrap(true);
+					stPackCardTitles[i]->setRelativePosition(irr::core::recti(Scale(8), cardH - Scale(116), cardW - Scale(8), cardH - Scale(64)));
 					wPackCards[i]->bringToFront(stPackCardTitles[i]);
 				}
 				irr::s32 maxArtH = cardH - Scale(94);
@@ -7325,20 +7313,20 @@ void Game::ResizeEconomyScreens() {
 
 		pnlProfInfoLeft->setRelativePosition(irr::core::recti(pad, gridTop, pad + lW, gridTop + availH));
 		{
-			irr::s32 avW = Scale(125);
-			irr::s32 avH = Scale(175);
+			irr::s32 avW = Scale(165);
+			irr::s32 avH = Scale(235);
 			fitImage(imgProfInfoAvatar, lW - avW / 2 - Scale(12), Scale(14), avW, avH);
-			irr::s32 progH = Scale(132);
-			stProfInfoLeftText->setRelativePosition(irr::core::recti(Scale(14), Scale(14), lW - avW - Scale(20), availH - progH - Scale(8)));
+			irr::s32 progH = Scale(190);
+			stProfInfoLeftText->setRelativePosition(irr::core::recti(Scale(14), Scale(14), lW - avW - Scale(16), availH - progH - Scale(10)));
 			irr::s32 pY = availH - progH;
 			irr::s32 barW = lW - Scale(28);
-			stProfLvlText->setRelativePosition(irr::core::recti(Scale(14), pY, lW - Scale(14), pY + Scale(42)));
-			stProfLvlTrack->setRelativePosition(irr::core::recti(Scale(14), pY + Scale(46), Scale(14) + barW, pY + Scale(54)));
+			stProfLvlText->setRelativePosition(irr::core::recti(Scale(14), pY, lW - Scale(14), pY + Scale(54)));
+			stProfLvlTrack->setRelativePosition(irr::core::recti(Scale(14), pY + Scale(60), Scale(14) + barW, pY + Scale(68)));
 			irr::s32 fw1 = (irr::s32)(barW * std::min(100.0, std::max(0.0, profLvlPct)) / 100.0);
 			stProfLvlFill->setRelativePosition(irr::core::recti(0, 0, fw1, Scale(8)));
 
-			stProfCardsText->setRelativePosition(irr::core::recti(Scale(14), pY + Scale(64), lW - Scale(14), pY + Scale(106)));
-			stProfCardsTrack->setRelativePosition(irr::core::recti(Scale(14), pY + Scale(110), Scale(14) + barW, pY + Scale(118)));
+			stProfCardsText->setRelativePosition(irr::core::recti(Scale(14), pY + Scale(92), lW - Scale(14), pY + Scale(146)));
+			stProfCardsTrack->setRelativePosition(irr::core::recti(Scale(14), pY + Scale(152), Scale(14) + barW, pY + Scale(160)));
 			irr::s32 fw2 = (irr::s32)(barW * std::min(100.0, std::max(0.0, profCardsPct)) / 100.0);
 			stProfCardsFill->setRelativePosition(irr::core::recti(0, 0, fw2, Scale(8)));
 		}
@@ -7346,7 +7334,7 @@ void Game::ResizeEconomyScreens() {
 		// Right column: 4 stacked rows with generous breathing room
 		const irr::s32 hBonus = Scale(88);
 		const irr::s32 hAva = Scale(116);
-		const irr::s32 hMedClan = Scale(104);
+		const irr::s32 hMedClan = Scale(148);
 		const irr::s32 hBot = std::max<irr::s32>(Scale(116), availH - hBonus - hAva - hMedClan - 3 * gap);
 		irr::s32 ry = gridTop;
 
@@ -7405,7 +7393,8 @@ void Game::ResizeEconomyScreens() {
 				irr::s32 icH = cardH - Scale(84);
 				fitImage(imgMedalIcons[i], cardW / 2, Scale(6), cardW - Scale(16), icH);
 				if(stMedalTitles[i]) {
-					stMedalTitles[i]->setRelativePosition(irr::core::recti(Scale(8), cardH - Scale(92), cardW - Scale(8), cardH - Scale(68)));
+					stMedalTitles[i]->setWordWrap(true);
+					stMedalTitles[i]->setRelativePosition(irr::core::recti(Scale(8), cardH - Scale(112), cardW - Scale(8), cardH - Scale(68)));
 					wMedalCards[i]->bringToFront(stMedalTitles[i]);
 				}
 				if(stMedalStats[i]) {
@@ -7486,9 +7475,9 @@ void Game::ResizeEconomyScreens() {
 		placeHeaderHelp(stEventsHubTitle, Scale(340), btnEventsHubHelp, stEventsHubDesc);
 		btnEventsHubBack->setRelativePosition(irr::core::recti(W - pad - Scale(165), topY + Scale(2), W - pad, topY + Scale(36)));
 
-		const irr::s32 gridTop = topY + Scale(64);
-		const irr::s32 availH = std::max<irr::s32>(Scale(250), botY - gridTop - Scale(16));
-		const irr::s32 cardH = std::min<irr::s32>(Scale(360), availH);
+		const irr::s32 gridTop = topY + Scale(52);
+		const irr::s32 availH = std::max<irr::s32>(Scale(250), botY - gridTop - Scale(8));
+		const irr::s32 cardH = std::min<irr::s32>(Scale(540), availH);
 		const irr::s32 cy = gridTop + (availH - cardH) / 2;
 		const irr::s32 gap = Scale(24);
 		const irr::s32 cardW = std::min<irr::s32>(Scale(360), (W - 2 * pad - gap) / 2);
@@ -7537,11 +7526,24 @@ void Game::ResizeEconomyScreens() {
 				irr::s32 by = cardH - btnH - Scale(7);
 				if(btnAttendanceDayClaim[i]) btnAttendanceDayClaim[i]->setRelativePosition(irr::core::recti(Scale(8), by, cardW - Scale(8), by + btnH));
 				if(stAttendanceDayReq[i]) stAttendanceDayReq[i]->setRelativePosition(irr::core::recti(Scale(6), by - Scale(18), cardW - Scale(6), by - Scale(2)));
-				if(stAttendanceDayReward[i]) stAttendanceDayReward[i]->setRelativePosition(irr::core::recti(Scale(6), by - Scale(38), cardW - Scale(6), by - Scale(18)));
+				if(stAttendanceDayReward[i]) {
+					stAttendanceDayReward[i]->setWordWrap(true);
+					stAttendanceDayReward[i]->setRelativePosition(irr::core::recti(Scale(6), by - Scale(56), cardW - Scale(6), by - Scale(20)));
+					wAttendanceDayCard[i]->bringToFront(stAttendanceDayReward[i]);
+				}
 				irr::s32 availImgH = std::max<irr::s32>(Scale(40), (by - Scale(42)) - Scale(24));
 				irr::s32 iconSz = std::min<irr::s32>(Scale(76), availImgH);
 				irr::s32 iy = Scale(24) + (availImgH - iconSz) / 2;
-				if(imgAttendanceDayIcon[i]) { irr::s32 iw = (attendanceCardCodes[i] > 0) ? (iconSz * 68 / 100) : iconSz; imgAttendanceDayIcon[i]->setRelativePosition(irr::core::recti((cardW - iw) / 2, iy, (cardW + iw) / 2, iy + iconSz)); }
+				if(imgAttendanceDayIcon[i]) {
+					irr::s32 iw = (attendanceCardCodes[i] > 0) ? (iconSz * 68 / 100) : iconSz;
+					if(attendanceCardCodes[i] == 0) {
+						if(auto tex = imgAttendanceDayIcon[i]->getImage()) {
+							auto sz = tex->getOriginalSize();
+							if(sz.Height > 0) iw = std::min<irr::s32>(cardW - Scale(18), (irr::s32)(iconSz * sz.Width / sz.Height));
+						}
+					}
+					imgAttendanceDayIcon[i]->setRelativePosition(irr::core::recti((cardW - iw) / 2, iy, (cardW + iw) / 2, iy + iconSz));
+				}
 			}
 		}
 	}
@@ -7586,12 +7588,14 @@ void Game::ResizeEconomyScreens() {
 				int rCol = r % 2;
 				irr::s32 rx = Scale(14) + rCol * (rColW + Scale(8));
 				irr::s32 rby = ry + rRow * Scale(38);
-				irr::s32 rw = (r == 4) ? (rightW - Scale(28)) : rColW;
-				if(btnOrbRarities[r]) btnOrbRarities[r]->setRelativePosition(irr::core::recti(rx, rby, rx + rw, rby + rBtnH));
+				if(btnOrbRarities[r]) btnOrbRarities[r]->setRelativePosition(irr::core::recti(rx, rby, rx + rColW, rby + rBtnH));
 			}
-			ry += 3 * Scale(38);
-			if(btnOrbsExchange) btnOrbsExchange->setRelativePosition(irr::core::recti(Scale(14), ry + Scale(4), rightW - Scale(14), ry + Scale(40)));
-			irr::s32 prevY = ry + Scale(50);
+			if(btnOrbsExchange) {
+				irr::s32 exX = Scale(14) + rColW + Scale(8);
+				irr::s32 exY = ry + 2 * Scale(38);
+				btnOrbsExchange->setRelativePosition(irr::core::recti(exX, exY, exX + rColW, exY + rBtnH));
+			}
+			irr::s32 prevY = ry + 3 * Scale(38) + Scale(8);
 			irr::s32 cardH = std::max<irr::s32>(Scale(60), contentH - prevY - Scale(12));
 			irr::s32 cardW = (cardH * 177) / 254;
 			if(imgOrbRewardCard) imgOrbRewardCard->setRelativePosition(irr::core::recti(Scale(14), prevY, Scale(14) + cardW, prevY + cardH));
@@ -11555,6 +11559,7 @@ bool Game::MainLoop() {
 				drawNeon(btnCreateHost2, cGold);
 				drawNeon(btnJoinHost2, cEmer);
 				drawNeon(btnJoinCancel2, irr::video::SColor(160, 148, 163, 184));
+				drawNeon(btnRoomListHelp, irr::video::SColor(160, 148, 163, 184));
 			}
 			if(wHostPrepare && wHostPrepare->isVisible()) {
 				drawNeon(wHostPrepare, irr::video::SColor(180, 56, 189, 248));
@@ -13419,11 +13424,15 @@ void Game::ResizeRoomListScreen() {
 	const int titleH = Scale(24);
 	const int descH = Scale(18);
 	if(stRoomListTitle)
-		stRoomListTitle->setRelativePosition(irr::core::recti(padX, titleY, W - padX, titleY + titleH));
-	if(stRoomListDesc)
-		stRoomListDesc->setRelativePosition(irr::core::recti(padX, titleY + titleH, W - padX, titleY + titleH + descH));
+		stRoomListTitle->setRelativePosition(irr::core::recti(padX, titleY, padX + Scale(370), titleY + Scale(34)));
+	if(stRoomListDesc) stRoomListDesc->setVisible(false);
+	if(btnRoomListHelp) {
+		btnRoomListHelp->setRelativePosition(irr::core::recti(padX + Scale(376), titleY, padX + Scale(410), titleY + Scale(34)));
+		if(tFlatBtnDark) { btnRoomListHelp->setImage(tFlatBtnDark); btnRoomListHelp->setPressedImage(tFlatBtnDark); btnRoomListHelp->setScaleImage(true); btnRoomListHelp->setUseAlphaChannel(true); }
+		btnRoomListHelp->setDrawBorder(false);
+	}
 
-	const int panelsY = titleY + titleH + descH + Scale(6);
+	const int panelsY = titleY + Scale(42);
 	const int rowH = Scale(24);
 	const int rowGap = Scale(6);
 	const int topH = innerPad + 3 * rowH + 2 * rowGap + innerPad;
@@ -13550,8 +13559,27 @@ void Game::ResizeRoomListScreen() {
 	// Tabla de salas debajo de los bloques y sobre los botones inferiores
 	const int tableTop = panelsY + topH + Scale(8);
 	const int tableBottom = bottomBtnY - Scale(8);
-	if(roomListTable)
-		roomListTable->setRelativePosition(irr::core::recti(padX, tableTop, W - padX, tableBottom));
+	if(roomListTable) {
+		int tw = W - 2 * padX;
+		roomListTable->setRelativePosition(irr::core::recti(padX, tableTop, padX + tw, tableBottom));
+		int usableW = std::max(200, tw - Scale(20));
+		int c0 = (usableW * 3) / 100;
+		int c1 = (usableW * 11) / 100;
+		int c2 = (usableW * 14) / 100;
+		int c3 = (usableW * 6) / 100;
+		int c4 = (usableW * 14) / 100;
+		int c5 = (usableW * 12) / 100;
+		int c7 = (usableW * 9) / 100;
+		int c6 = std::max(40, usableW - (c0 + c1 + c2 + c3 + c4 + c5 + c7));
+		roomListTable->setColumnWidth(0, c0);
+		roomListTable->setColumnWidth(1, c1);
+		roomListTable->setColumnWidth(2, c2);
+		roomListTable->setColumnWidth(3, c3);
+		roomListTable->setColumnWidth(4, c4);
+		roomListTable->setColumnWidth(5, c5);
+		roomListTable->setColumnWidth(6, c6);
+		roomListTable->setColumnWidth(7, c7);
+	}
 
 	ApplyRoomSelectFont(serverChoice);
 	ApplyRoomSelectFont(cbFilterRule);

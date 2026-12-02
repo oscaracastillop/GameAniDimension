@@ -831,6 +831,15 @@ bool MenuHandler::OnEvent(const irr::SEvent& event) {
 				);
 				break;
 			}
+			case BUTTON_ROOM_LIST_HELP: {
+				mainGame->ShowScreenHelpModal(
+					L"SALAS DE DUELO ANI DIMENSION",
+					L"Lobby multijugador online. Crea o \u00FAnete a salas de duelo PvP o partidas clasificatorias.\n\n"
+					L"\u2022 Usa los filtros superiores para buscar salas por reglas, banlist o nombre.\n"
+					L"\u2022 Selecciona una sala y pulsa Unirse, o crea la tuya con Crear Sala."
+				);
+				break;
+			}
 			case BUTTON_ORBS_BACK: {
 				mainGame->OpenEventsHub();
 				break;

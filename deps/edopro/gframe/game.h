@@ -1653,6 +1653,7 @@ public:
 	irr::gui::IGUIStaticText* stAttendanceStatus{ nullptr };
 	irr::gui::IGUIButton* btnAttendanceBack{ nullptr };
 	irr::gui::IGUIButton* btnAttendanceHelp{ nullptr };
+	irr::gui::IGUIButton* btnRoomListHelp{ nullptr };
 	uint32_t attendanceCardCodes[15]{ 0 };
 	irr::gui::IGUIStaticText* wAttendanceDayCard[15]{ nullptr };
 	irr::gui::IGUIStaticText* stAttendanceDayNum[15]{ nullptr };
