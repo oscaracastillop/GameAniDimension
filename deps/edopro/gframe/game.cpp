@@ -11048,7 +11048,7 @@ bool Game::MainLoop() {
 			else
 				discord.UpdatePresence(DiscordWrapper::MENU);
 			gSoundManager->PlayBGM(SoundManager::BGM::MENU, gGameConfig->loopMusic);
-			if((wHostPrepare && wHostPrepare->isVisible()) || (wLanWindow && wLanWindow->isVisible()) || (wCreateHost && wCreateHost->isVisible()) || (wRoomListPlaceholder && wRoomListPlaceholder->isVisible())) {
+			if((wHostPrepare && wHostPrepare->isVisible()) || (wLanWindow && wLanWindow->isVisible()) || (wCreateHost && wCreateHost->isVisible())) {
 				static irr::video::ITexture* tRoomBg = nullptr;
 				if(!tRoomBg && driver)
 					tRoomBg = driver->getTexture("textures/bg_duel.jpg");
@@ -11074,6 +11074,7 @@ bool Game::MainLoop() {
 						(wClansMenu && wClansMenu->isVisible()) ||
 						(wClanDetail && wClanDetail->isVisible()) ||
 						(wReplay && wReplay->isVisible()) ||
+						(wRoomListPlaceholder && wRoomListPlaceholder->isVisible()) ||
 						(wAdventureMode && wAdventureMode->isVisible());
 				};
 				static irr::video::ITexture* tLobbyCircuits = nullptr;
@@ -11178,8 +11179,9 @@ bool Game::MainLoop() {
 			wConfirmPurchase, gSettings.window, wMessage, wACMessage, wFileSave, wLobbyLogsModal, wCmdMenu
 		};
 
+		const bool overlayOpen = (wCreateHost && wCreateHost->isVisible()) || (wHostPrepare && wHostPrepare->isVisible()) || (wScreenHelpModal && wScreenHelpModal->isVisible()) || (wMessage && wMessage->isVisible());
 		auto drawNeon = [&](irr::gui::IGUIElement* el, irr::video::SColor col) {
-			if(el && el->isVisible()) {
+			if(!overlayOpen && el && el->isVisible()) {
 				irr::gui::IGUIElement* p = el->getParent();
 				bool parentVis = true;
 				while(p) {
@@ -11548,7 +11550,7 @@ bool Game::MainLoop() {
 				drawNeon(btnAdventureDuel, cEmer);
 				drawNeon(btnAdventureBack, irr::video::SColor(160, 148, 163, 184));
 			}
-			if(wRoomListPlaceholder && wRoomListPlaceholder->isVisible()) {
+			if(wRoomListPlaceholder && wRoomListPlaceholder->isVisible() && !(wCreateHost && wCreateHost->isVisible()) && !(wHostPrepare && wHostPrepare->isVisible()) && !(wScreenHelpModal && wScreenHelpModal->isVisible())) {
 				drawNeon(pnlRoomBlock1, cCyan);
 				drawNeon(pnlRoomBlock2, cPurp);
 				drawNeon(roomListTable, cCyan);
