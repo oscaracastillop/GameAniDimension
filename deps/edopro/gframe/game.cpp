@@ -2194,18 +2194,6 @@ static int SafeJsonInt(const nlohmann::json& obj, const char* key, int defVal = 
 	return defVal;
 }
 
-static long long SafeJsonInt64(const nlohmann::json& obj, const char* key, long long defVal = 0) {
-	if (obj.contains(key) && !obj[key].is_null()) {
-		try {
-			if (obj[key].is_number())
-				return obj[key].get<long long>();
-			if (obj[key].is_string())
-				return std::stoll(obj[key].get<std::string>());
-		} catch(...) {}
-	}
-	return defVal;
-}
-
 void Game::PopulateAdventureModeWindow() {
 	// Full dedicated native adventure interface canvas (uses unified bg_interfaces.png)
 	wAdventureMode = env->addStaticText(L"", irr::core::recti(0, 0, window_size.Width, window_size.Height), false, false, 0, -1, false);
