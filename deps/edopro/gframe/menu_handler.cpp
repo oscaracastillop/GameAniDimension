@@ -1076,6 +1076,10 @@ bool MenuHandler::OnEvent(const irr::SEvent& event) {
 					mainGame->ResizeAdventureMode();
 					mainGame->btnAdventureDuel->setEnabled(true);
 					mainGame->RefreshAdventureMode();
+				} else if(mainGame->isHostingOnline && mainGame->wRoomListPlaceholder) {
+					mainGame->ShowElement(mainGame->wRoomListPlaceholder);
+				} else if(mainGame->wLanWindow) {
+					mainGame->ShowElement(mainGame->wLanWindow);
 				}
 				break;
 			}
