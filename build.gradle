@@ -30,7 +30,7 @@ android {
 	compileSdk = 34
 
 	defaultConfig {
-		versionCode 3
+		versionCode 4
 		versionName "1.0.0"
 		minSdkVersion 16
 		targetSdkVersion 34
