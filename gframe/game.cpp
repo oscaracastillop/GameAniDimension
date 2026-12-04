@@ -5309,6 +5309,9 @@ void Game::PopulateEconomyScreens() {
 			else if(loginUiFont) stDonPrices[di]->setOverrideFont(loginUiFont);
 			btnDonSolicitar[di] = env->addButton(irr::core::recti(0, 0, 10, 10), wDonCards[di], BUTTON_STORE_DON_0 + di, L"Solicitar");
 			styleDarkBtn(btnDonSolicitar[di]);
+			btnDonSolicitar[di]->setImage(nullptr);
+			btnDonSolicitar[di]->setPressedImage(nullptr);
+			btnDonSolicitar[di]->setDrawBorder(true);
 			btnDonSolicitar[di]->setOverrideColor(irr::video::SColor(255, 56, 189, 248));
 			if(loginCardDescFont) btnDonSolicitar[di]->setOverrideFont(loginCardDescFont);
 		}
@@ -5489,6 +5492,9 @@ void Game::PopulateEconomyScreens() {
 		stVipCardPrices[i]->setVisible(false);
 		btnVipCardBuy[i] = env->addButton(irr::core::recti(0, 0, 10, 10), wVipCards[i], BUTTON_STORE_VIP_BUY_0 + i, L"Comprar CD");
 		styleDarkBtn(btnVipCardBuy[i]);
+		btnVipCardBuy[i]->setImage(nullptr);
+		btnVipCardBuy[i]->setPressedImage(nullptr);
+		btnVipCardBuy[i]->setDrawBorder(true);
 		btnVipCardBuy[i]->setOverrideColor(irr::video::SColor(255, 56, 189, 248));
 		if(loginCardDescFont) btnVipCardBuy[i]->setOverrideFont(loginCardDescFont);
 	}
@@ -6031,7 +6037,10 @@ void Game::PopulateEconomyScreens() {
 
 			btnEventsHubCardAction[i] = env->addButton(irr::core::recti(0, 0, 10, 10), wEventsHubCard[i], evIds[i], evBtns[i]);
 			styleDarkBtn(btnEventsHubCardAction[i]);
-			btnEventsHubCardAction[i]->setOverrideColor(evColors[i]);
+			btnEventsHubCardAction[i]->setImage(nullptr);
+			btnEventsHubCardAction[i]->setPressedImage(nullptr);
+			btnEventsHubCardAction[i]->setDrawBorder(true);
+			btnEventsHubCardAction[i]->setOverrideColor(irr::video::SColor(255, 56, 189, 248));
 			if(loginCardDescFont) btnEventsHubCardAction[i]->setOverrideFont(loginCardDescFont);
 		}
 		driver->setTextureCreationFlag(irr::video::ETCF_CREATE_MIP_MAPS, oldMip);
@@ -6981,18 +6990,18 @@ void Game::ResizeEconomyScreens() {
 			if(wDonCards[di]) {
 				wDonCards[di]->setRelativePosition(irr::core::recti(cx, cy, cx + cardW, cy + cardH));
 				irr::s32 btnH = Scale(34);
-				irr::s32 by = cardH - btnH - Scale(12);
-				if(btnDonSolicitar[di]) btnDonSolicitar[di]->setRelativePosition(irr::core::recti(Scale(10), by, cardW - Scale(10), by + btnH));
-				irr::s32 py = by - Scale(26);
-				if(stDonPrices[di]) stDonPrices[di]->setRelativePosition(irr::core::recti(Scale(10), py, cardW - Scale(10), by - Scale(4)));
-				irr::s32 dy = py - Scale(80);
-				if(stDonDescs[di]) stDonDescs[di]->setRelativePosition(irr::core::recti(Scale(10), dy, cardW - Scale(10), py - Scale(4)));
-				irr::s32 ay = dy - Scale(22);
-				if(stDonAmounts[di]) stDonAmounts[di]->setRelativePosition(irr::core::recti(Scale(10), ay, cardW - Scale(10), dy - Scale(2)));
-				irr::s32 ty = ay - Scale(24);
-				if(stDonTitles[di]) stDonTitles[di]->setRelativePosition(irr::core::recti(Scale(10), ty, cardW - Scale(10), ay - Scale(2)));
-				irr::s32 icH = ty - Scale(18);
-				fitImage(imgDonIcons[di], cardW / 2, Scale(8), cardW - Scale(16), icH);
+				irr::s32 by = cardH - btnH - Scale(14);
+				if(btnDonSolicitar[di]) btnDonSolicitar[di]->setRelativePosition(irr::core::recti(Scale(12), by, cardW - Scale(12), by + btnH));
+				irr::s32 py = by - Scale(36);
+				if(stDonPrices[di]) stDonPrices[di]->setRelativePosition(irr::core::recti(Scale(12), py, cardW - Scale(12), by - Scale(14)));
+				irr::s32 dy = py - Scale(92);
+				if(stDonDescs[di]) stDonDescs[di]->setRelativePosition(irr::core::recti(Scale(12), dy, cardW - Scale(12), py - Scale(8)));
+				irr::s32 ay = dy - Scale(24);
+				if(stDonAmounts[di]) stDonAmounts[di]->setRelativePosition(irr::core::recti(Scale(12), ay, cardW - Scale(12), dy - Scale(4)));
+				irr::s32 ty = ay - Scale(26);
+				if(stDonTitles[di]) stDonTitles[di]->setRelativePosition(irr::core::recti(Scale(12), ty, cardW - Scale(12), ay - Scale(4)));
+				irr::s32 icH = std::max<irr::s32>(Scale(72), ty - Scale(24));
+				fitImage(imgDonIcons[di], cardW / 2, Scale(12), cardW - Scale(32), icH);
 			}
 		}
 	}
@@ -7115,15 +7124,15 @@ void Game::ResizeEconomyScreens() {
 			if(wVipCards[i]) {
 				wVipCards[i]->setRelativePosition(irr::core::recti(cx, cy, cx + cardW, cy + cardH));
 				irr::s32 btnH = Scale(34);
-				irr::s32 by = cardH - btnH - Scale(12);
-				if(btnVipCardBuy[i]) btnVipCardBuy[i]->setRelativePosition(irr::core::recti(Scale(10), by, cardW - Scale(10), by + btnH));
+				irr::s32 by = cardH - btnH - Scale(14);
+				if(btnVipCardBuy[i]) btnVipCardBuy[i]->setRelativePosition(irr::core::recti(Scale(12), by, cardW - Scale(12), by + btnH));
 				if(stVipCardPrices[i]) stVipCardPrices[i]->setVisible(false);
-				irr::s32 dy = by - Scale(102);
-				if(stVipCardDescs[i]) stVipCardDescs[i]->setRelativePosition(irr::core::recti(Scale(10), dy, cardW - Scale(10), by - Scale(6)));
+				irr::s32 dy = by - Scale(138);
+				if(stVipCardDescs[i]) stVipCardDescs[i]->setRelativePosition(irr::core::recti(Scale(12), dy, cardW - Scale(12), by - Scale(18)));
 				irr::s32 ty = dy - Scale(28);
-				if(stVipCardTitles[i]) stVipCardTitles[i]->setRelativePosition(irr::core::recti(Scale(10), ty, cardW - Scale(10), dy - Scale(6)));
-				irr::s32 icH = ty - Scale(18);
-				fitImage(imgVipCardIcons[i], cardW / 2, Scale(8), cardW - Scale(16), icH);
+				if(stVipCardTitles[i]) stVipCardTitles[i]->setRelativePosition(irr::core::recti(Scale(12), ty, cardW - Scale(12), dy - Scale(4)));
+				irr::s32 icH = std::max<irr::s32>(Scale(72), ty - Scale(24));
+				fitImage(imgVipCardIcons[i], cardW / 2, Scale(12), cardW - Scale(32), icH);
 			}
 		}
 	}
@@ -7501,17 +7510,17 @@ void Game::ResizeEconomyScreens() {
 			if(wEventsHubCard[i]) {
 				wEventsHubCard[i]->setRelativePosition(irr::core::recti(cx, cy, cx + cardW, cy + cardH));
 				irr::s32 btnH = Scale(34);
-				irr::s32 by = cardH - btnH - Scale(12);
+				irr::s32 by = cardH - btnH - Scale(14);
 				if(btnEventsHubCardAction[i])
-					btnEventsHubCardAction[i]->setRelativePosition(irr::core::recti(Scale(10), by, cardW - Scale(10), by + btnH));
-				irr::s32 dy = by - Scale(102);
+					btnEventsHubCardAction[i]->setRelativePosition(irr::core::recti(Scale(12), by, cardW - Scale(12), by + btnH));
+				irr::s32 dy = by - Scale(126);
 				if(stEventsHubCardDesc[i])
-					stEventsHubCardDesc[i]->setRelativePosition(irr::core::recti(Scale(10), dy, cardW - Scale(10), by - Scale(6)));
+					stEventsHubCardDesc[i]->setRelativePosition(irr::core::recti(Scale(12), dy, cardW - Scale(12), by - Scale(18)));
 				irr::s32 ty = dy - Scale(28);
 				if(stEventsHubCardTitle[i])
-					stEventsHubCardTitle[i]->setRelativePosition(irr::core::recti(Scale(10), ty, cardW - Scale(10), dy - Scale(6)));
-				irr::s32 icH = ty - Scale(18);
-				fitImage(imgEventsHubIcon[i], cardW / 2, Scale(8), cardW - Scale(16), icH);
+					stEventsHubCardTitle[i]->setRelativePosition(irr::core::recti(Scale(12), ty, cardW - Scale(12), dy - Scale(4)));
+				irr::s32 icH = std::max<irr::s32>(Scale(80), ty - Scale(24));
+				fitImage(imgEventsHubIcon[i], cardW / 2, Scale(12), cardW - Scale(30), icH);
 			}
 		}
 	}
