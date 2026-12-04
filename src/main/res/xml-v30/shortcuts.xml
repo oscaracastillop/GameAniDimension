@@ -10,8 +10,8 @@
         android:shortcutShortLabel="@string/open_work_dir">
 
         <intent
-            android:action="io.github.edo9300.edopro.intent.action.MANAGE_WORKDIR"
-            android:targetPackage="io.github.edo9300.edopro">
+            android:action="com.anidimension.duel.intent.action.MANAGE_WORKDIR"
+            android:targetPackage="com.anidimension.duel">
             <extra
                 android:name="manageFiles"
                 android:value="yes" />

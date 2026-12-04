@@ -30,10 +30,22 @@ jobs:
       run: |
         mkdir -p libs
         curl --retry 5 --connect-timeout 30 --location -o libs/libWindbot.aar $LIBWINDBOT_URL
-    - name: Set local.properties
+    - name: Set local.properties & signing keystore
+      env:
+        KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
+        KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+        KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
       run: |
         echo "sdk.dir=$ANDROID_HOME" > local.properties
         echo "org.gradle.jvmargs=-Xmx8192M" >> gradle.properties
+        if [ -n "$KEYSTORE_B64" ]; then
+          echo "$KEYSTORE_B64" | base64 -d > anidimension-release.jks
+          echo "keystore=anidimension-release.jks" >> local.properties
+          echo "keystore.password=$KEYSTORE_PASSWORD" >> local.properties
+          echo "key=$KEY_ALIAS" >> local.properties
+          echo "key.password=$KEY_PASSWORD" >> local.properties
+        fi
     - name: Prepare assets
       run: |
         chmod +x ci/*.sh
@@ -45,9 +57,14 @@ jobs:
     - name: Build APK
       run: |
         chmod +x gradlew
-        ./gradlew assembleDebug
         mkdir -p release
-        cp build/outputs/apk/debug/*.apk release/AniDimension-Android-ModoAventura.apk
+        if [ -f anidimension-release.jks ]; then
+          ./gradlew assembleRelease
+          cp build/outputs/apk/release/*-release.apk release/AniDimension-Android-ModoAventura.apk
+        else
+          ./gradlew assembleDebug
+          cp build/outputs/apk/debug/*.apk release/AniDimension-Android-ModoAventura.apk
+        fi
     - name: Upload artifacts
       uses: actions/upload-artifact@v4
       with:

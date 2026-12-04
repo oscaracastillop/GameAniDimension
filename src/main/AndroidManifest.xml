@@ -46,7 +46,7 @@
 				<category android:name="android.intent.category.LAUNCHER" />
 			</intent-filter>
 			<intent-filter>
-				<action android:name="io.github.edo9300.edopro.intent.action.MANAGE_WORKDIR" />
+				<action android:name="com.anidimension.duel.intent.action.MANAGE_WORKDIR" />
 				<category android:name="android.intent.category.DEFAULT" />
 			</intent-filter>
 			<!-- <intent-filter> -->
