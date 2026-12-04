@@ -465,7 +465,6 @@ void DuelClient::HandleSTOCPacketLanAsync(const std::vector<uint8_t>& data) {
 					ReplayPrompt(true);
 				}
 				std::unique_lock<epro::mutex> lock(mainGame->gMutex);
-				mainGame->PopupMessage(gDataManager->GetSysString(1502));
 				mainGame->btnCreateHost->setEnabled(mainGame->coreloaded);
 				mainGame->btnJoinHost->setEnabled(true);
 				mainGame->btnJoinCancel->setEnabled(true);
@@ -490,6 +489,9 @@ void DuelClient::HandleSTOCPacketLanAsync(const std::vector<uint8_t>& data) {
 					mainGame->ShowElement(mainGame->wLanWindow);
 				}
 				mainGame->SetMessageWindow();
+				if(!mainGame->pendingDuelReward.valid) {
+					mainGame->PopupMessage(gDataManager->GetSysString(1502));
+				}
 			}
 		}
 		break;
@@ -1309,20 +1311,20 @@ void DuelClient::HandleSTOCPacketLanAsync(const std::vector<uint8_t>& data) {
 			mainGame->btnJoinCancel->setEnabled(true);
 			mainGame->stTip->setVisible(false);
 			mainGame->device->setEventReceiver(&mainGame->menuHandler);
-			if(mainGame->isAdventureMode) {
-				mainGame->wAdventureMode->setVisible(true);
-				mainGame->ResizeAdventureMode();
-				mainGame->btnAdventureDuel->setEnabled(true);
-				mainGame->RefreshAdventureMode();
-			} else if(mainGame->isHostingOnline) {
-				mainGame->ShowElement(mainGame->wRoomListPlaceholder);
-			} else {
-				mainGame->ShowElement(mainGame->wLanWindow);
+			if(!mainGame->isLoggedIn || !mainGame->pendingDuelReward.valid) {
+				if(mainGame->isAdventureMode) {
+					mainGame->wAdventureMode->setVisible(true);
+					mainGame->ResizeAdventureMode();
+					mainGame->btnAdventureDuel->setEnabled(true);
+					mainGame->RefreshAdventureMode();
+				} else if(mainGame->isHostingOnline) {
+					mainGame->ShowElement(mainGame->wRoomListPlaceholder);
+				} else {
+					mainGame->ShowElement(mainGame->wLanWindow);
+				}
 			}
 			mainGame->SetMessageWindow();
-			if(mainGame->isLoggedIn) {
-				mainGame->ShowDuelRewardWindow();
-			}
+			// ShowDuelRewardWindow() is intentionally executed on the main OpenGL/UI thread in Game::MainLoop()
 		}
 		connect_state |= 0x100;
 		event_base_loopbreak(client_base);

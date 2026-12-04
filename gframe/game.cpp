@@ -2161,6 +2161,20 @@ static int SafeJsonInt(const nlohmann::json& obj, const char* key, int defVal = 
 		try {
 			if (obj[key].is_number())
 				return obj[key].get<int>();
+			if (obj[key].is_string())
+				return std::stoi(obj[key].get<std::string>());
+		} catch(...) {}
+	}
+	return defVal;
+}
+
+static long long SafeJsonInt64(const nlohmann::json& obj, const char* key, long long defVal = 0) {
+	if (obj.contains(key) && !obj[key].is_null()) {
+		try {
+			if (obj[key].is_number())
+				return obj[key].get<long long>();
+			if (obj[key].is_string())
+				return std::stoll(obj[key].get<std::string>());
 		} catch(...) {}
 	}
 	return defVal;
@@ -8460,10 +8474,22 @@ void Game::ShowDuelRewardWindow() {
 
 	if(wMessage && wMessage->isVisible())
 		wMessage->setVisible(false);
+	if(wFileSave && wFileSave->isVisible())
+		wFileSave->setVisible(false);
+	if(device) device->setEventReceiver(&menuHandler);
 	wDuelReward->setVisible(true);
 	env->getRootGUIElement()->bringToFront(wDuelReward);
 	if(imgDuelRewardEvent && imgDuelRewardEvent->isVisible()) {
 		wDuelReward->bringToFront(imgDuelRewardEvent);
+	}
+	if(btnDuelRewardSaveReplay) {
+		btnDuelRewardSaveReplay->setVisible(true);
+		wDuelReward->bringToFront(btnDuelRewardSaveReplay);
+	}
+	if(btnDuelRewardAccept) {
+		btnDuelRewardAccept->setEnabled(true);
+		btnDuelRewardAccept->setVisible(true);
+		wDuelReward->bringToFront(btnDuelRewardAccept);
 	}
 }
 
@@ -9657,16 +9683,20 @@ void Game::LoadAttendanceEvent() {
 }
 
 void Game::ClaimAttendanceDay(int dia) {
-	nlohmann::json body;
-	body["dia"] = dia;
-	auto resp = CallSessionApi("/api/events/attendance/claim", sessionToken, body);
-	if(resp.contains("success") && resp["success"].is_boolean() && resp["success"].get<bool>()) {
-		if(stAttendanceStatus) { stAttendanceStatus->setText(L"\u00A1Premio reclamado! Revisa tu Buz\u00F3n."); stAttendanceStatus->setOverrideColor(irr::video::SColor(255, 52, 211, 153)); }
-	} else {
-		std::string err = SafeJsonStr(resp, "error", "No se pudo reclamar.");
-		if(stAttendanceStatus) { stAttendanceStatus->setText(BufferIO::DecodeUTF8(err).c_str()); stAttendanceStatus->setOverrideColor(irr::video::SColor(255, 248, 113, 113)); }
+	try {
+		nlohmann::json body;
+		body["dia"] = dia;
+		auto resp = CallSessionApi("/api/events/attendance/claim", sessionToken, body.dump());
+		if(resp.contains("success") && resp["success"].is_boolean() && resp["success"].get<bool>()) {
+			if(stAttendanceStatus) { stAttendanceStatus->setText(L"\u00A1Premio reclamado! Revisa tu Buz\u00F3n."); stAttendanceStatus->setOverrideColor(irr::video::SColor(255, 52, 211, 153)); }
+		} else {
+			std::string err = SafeJsonStr(resp, "error", "No se pudo reclamar.");
+			if(stAttendanceStatus) { stAttendanceStatus->setText(BufferIO::DecodeUTF8(err).c_str()); stAttendanceStatus->setOverrideColor(irr::video::SColor(255, 248, 113, 113)); }
+		}
+		LoadAttendanceEvent();
+	} catch(...) {
+		if(stAttendanceStatus) { stAttendanceStatus->setText(L"Error al reclamar recompensa. Intenta de nuevo."); stAttendanceStatus->setOverrideColor(irr::video::SColor(255, 248, 113, 113)); }
 	}
-	LoadAttendanceEvent();
 }
 
 void Game::OpenOrbsEvent() {
@@ -10350,32 +10380,34 @@ void Game::OpenMailbox(int returnTo) {
 	if(wBtnSettings) wBtnSettings->setVisible(false);
 	HideAllEcosystemScreens();
 
-	auto resp = CallSessionApi("/api/mailbox", sessionToken);
-	mailboxItems.clear();
-	if(resp.contains("success") && resp["success"].is_boolean() && resp["success"].get<bool>()) {
-		if(resp.contains("items") && resp["items"].is_array()) {
-			for(const auto& x : resp["items"]) {
-				MailboxEntry it;
-				it.id = x.value("id", 0LL);
-				it.tipoItem = SafeJsonStr(x, "tipoItem", "");
-				it.referenciaId = SafeJsonInt(x, "referenciaId", 0);
-				it.titulo = BufferIO::DecodeUTF8(SafeJsonStr(x, "titulo", ""));
-				it.descripcion = BufferIO::DecodeUTF8(SafeJsonStr(x, "descripcion", ""));
-				it.origen = BufferIO::DecodeUTF8(SafeJsonStr(x, "origen", "TIENDA"));
-				it.estado = SafeJsonStr(x, "estado", "PENDIENTE");
-				std::string fStr = SafeJsonStr(x, "fechaCreacion", "");
-				if(!fStr.empty() && fStr.length() >= 10) {
-					std::string y = fStr.substr(0, 4);
-					std::string m = fStr.substr(5, 2);
-					std::string d = fStr.substr(8, 2);
-					it.fecha = BufferIO::DecodeUTF8(d + "/" + m + "/" + y);
-				} else {
-					it.fecha = L"—";
+	try {
+		auto resp = CallSessionApi("/api/mailbox", sessionToken);
+		mailboxItems.clear();
+		if(resp.contains("success") && resp["success"].is_boolean() && resp["success"].get<bool>()) {
+			if(resp.contains("items") && resp["items"].is_array()) {
+				for(const auto& x : resp["items"]) {
+					MailboxEntry it;
+					it.id = SafeJsonInt64(x, "id", 0);
+					it.tipoItem = SafeJsonStr(x, "tipoItem", "");
+					it.referenciaId = SafeJsonInt(x, "referenciaId", 0);
+					it.titulo = BufferIO::DecodeUTF8(SafeJsonStr(x, "titulo", ""));
+					it.descripcion = BufferIO::DecodeUTF8(SafeJsonStr(x, "descripcion", ""));
+					it.origen = BufferIO::DecodeUTF8(SafeJsonStr(x, "origen", "TIENDA"));
+					it.estado = SafeJsonStr(x, "estado", "PENDIENTE");
+					std::string fStr = SafeJsonStr(x, "fechaCreacion", "");
+					if(!fStr.empty() && fStr.length() >= 10) {
+						std::string y = fStr.substr(0, 4);
+						std::string m = fStr.substr(5, 2);
+						std::string d = fStr.substr(8, 2);
+						it.fecha = BufferIO::DecodeUTF8(d + "/" + m + "/" + y);
+					} else {
+						it.fecha = L"—";
+					}
+					mailboxItems.push_back(it);
 				}
-				mailboxItems.push_back(it);
 			}
 		}
-	}
+	} catch(...) {}
 	mailboxPage = 0;
 	RefreshMailboxPage();
 	ResizeEconomyScreens();
@@ -10427,17 +10459,22 @@ void Game::RefreshMailboxPage() {
 }
 
 void Game::ResolveMailboxRow(int r, bool claim) {
-	int itemIdx = mailboxPage * MAILBOX_PAGE_SIZE + r;
-	if(itemIdx < 0 || itemIdx >= (int)mailboxItems.size()) return;
-	nlohmann::json body;
-	body["buzonId"] = mailboxItems[itemIdx].id;
-	body["accion"] = claim ? "RECLAMAR" : "DESCARTAR";
-	auto resp = CallSessionApi("/api/mailbox/resolve", sessionToken, body.dump());
-	if(resp.contains("success") && resp["success"].is_boolean() && resp["success"].get<bool>()) {
-		PopupMessage(BufferIO::DecodeUTF8(SafeJsonStr(resp, "mensaje", "Procesado.")));
-		OpenMailbox(mailboxReturnTarget);
-	} else {
-		PopupMessage(BufferIO::DecodeUTF8(SafeJsonStr(resp, "error", "No se pudo procesar el elemento.")));
+	try {
+		int itemIdx = mailboxPage * MAILBOX_PAGE_SIZE + r;
+		if(itemIdx < 0 || itemIdx >= (int)mailboxItems.size()) return;
+		nlohmann::json body;
+		body["buzonId"] = mailboxItems[itemIdx].id;
+		body["accion"] = claim ? "RECLAMAR" : "DESCARTAR";
+		auto resp = CallSessionApi("/api/mailbox/resolve", sessionToken, body.dump());
+		if(resp.contains("success") && resp["success"].is_boolean() && resp["success"].get<bool>()) {
+			std::wstring msg = BufferIO::DecodeUTF8(SafeJsonStr(resp, "mensaje", "Procesado."));
+			OpenMailbox(mailboxReturnTarget);
+			PopupMessage(msg);
+		} else {
+			PopupMessage(BufferIO::DecodeUTF8(SafeJsonStr(resp, "error", "No se pudo procesar el elemento.")));
+		}
+	} catch(...) {
+		PopupMessage(L"Error al procesar el elemento del Buz\u00F3n.");
 	}
 }
 
@@ -11102,6 +11139,9 @@ bool Game::MainLoop() {
 		if(!dInfo.isInDuel && pendingDuelReward.valid) {
 			ShowDuelRewardWindow();
 			pendingDuelReward.valid = false;
+		}
+		if(!dInfo.isInDuel && wDuelReward && wDuelReward->isVisible()) {
+			env->getRootGUIElement()->bringToFront(wDuelReward);
 		}
 		if(wStoreCards && wStoreCards->isVisible()) {
 			for(int i = 0; i < 14; ++i) {
