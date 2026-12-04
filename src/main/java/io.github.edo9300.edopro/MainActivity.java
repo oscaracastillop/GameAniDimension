@@ -449,12 +449,12 @@ public class MainActivity extends Activity {
 											return;
 										}
 										final int cur = done.incrementAndGet();
-										final String fName = new File(relPath).getName();
+										final int pct = (total > 0) ? (int) ((cur * 100L) / total) : 0;
 										runOnUiThread(new Runnable() {
 											@Override
 											public void run() {
 												if (statusText != null) {
-													statusText.setText("Descargando contenido del juego (" + cur + "/" + total + "):\n" + fName);
+													statusText.setText("Descargando contenido del juego (" + cur + "/" + total + ")\nProgreso: " + pct + "%");
 												}
 												if (progressBar != null) {
 													progressBar.setProgress(cur);

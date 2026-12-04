@@ -246,10 +246,9 @@ public class AssetCopy extends Activity {
 			if (m_copy_started) {
 				int idx = progress[0];
 				if (idx >= 0 && idx < m_tocopy.size()) {
-					String raw = m_tocopy.get(idx);
-					String shortName = new File(raw).getName();
+					int pct = (m_totalFiles > 0) ? (int) (((idx + 1) * 100L) / m_totalFiles) : 0;
 					m_ProgressBar.setProgress(idx + 1);
-					m_Filename.setText("Cargando archivos al juego, espera por favor... (" + (idx + 1) + "/" + m_totalFiles + ") - " + shortName);
+					m_Filename.setText("Preparando archivos del juego... (" + (idx + 1) + "/" + m_totalFiles + " • " + pct + "%)");
 				}
 			} else {
 				m_Filename.setText("Preparando archivos del juego, espera por favor...");
