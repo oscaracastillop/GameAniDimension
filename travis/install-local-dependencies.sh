@@ -13,7 +13,7 @@ if [[ ! -z $USE_IRRKLANG ]]; then
     curl --retry 5 --connect-timeout 30 --location --remote-header-name --remote-name http://www.ambiera.at/downloads/irrKlang-64bit-1.6.0.zip
     echo Extracting irrKlang64...
     if [[ "$TRAVIS_OS_NAME" == "windows" ]]; then
-        unzip -uo irrKlang-64bit-1.6.0.zip > /dev/null
+        (command -v unzip >/dev/null 2>&1 && unzip -uo irrKlang-64bit-1.6.0.zip > /dev/null) || 7z x -y irrKlang-64bit-1.6.0.zip > /dev/null
     else
         7z x irrKlang-64bit-1.6.0.zip
     fi
@@ -42,7 +42,7 @@ if [[ "$TARGET_OS" == "windows" ]]; then
         # We wrap irrKlang32's extract because its zip has a hidden macOS directory that we don't want
         curl --retry 5 --connect-timeout 30 --location --remote-header-name --remote-name https://www.ambiera.at/downloads/irrKlang-32bit-1.6.0.zip
         echo Extracting irrKlang32...
-        unzip -uo irrKlang-32bit-1.6.0.zip -d irrKlang-tmp > /dev/null
+        (command -v unzip >/dev/null 2>&1 && unzip -uo irrKlang-32bit-1.6.0.zip -d irrKlang-tmp > /dev/null) || 7z x -y irrKlang-32bit-1.6.0.zip -oirrKlang-tmp > /dev/null
         # Merge 32-bit binaries into folder
         mv irrKlang-tmp/irrKlang-1.6.0/bin/win32-gcc irrKlang/bin/win32-gcc
         mv irrKlang-tmp/irrKlang-1.6.0/bin/win32-visualStudio irrKlang/bin/win32-visualStudio
@@ -54,14 +54,14 @@ if [[ "$TARGET_OS" == "windows" ]]; then
 
 	# install UPX
 	curl --retry 5 --connect-timeout 30 --location --remote-header-name --remote-name https://github.com/upx/upx/releases/download/v3.96/upx-3.96-win64.zip
-    unzip -uo upx-3.96-win64.zip > /dev/null
+    (command -v unzip >/dev/null 2>&1 && unzip -uo upx-3.96-win64.zip > /dev/null) || 7z x -y upx-3.96-win64.zip > /dev/null
     mv upx-3.96-win64/upx.exe upx.exe
     rm -rf upx-3.96-win64
     rm upx-3.96-win64.zip
 
     curl --retry 5 --connect-timeout 30 --location --remote-header-name --remote-name https://github.com/edo9300/irrlicht1-8-4/archive/1.9-custom.zip
     echo Extracting irrlicht... this may take some time.
-    unzip -uo irrlicht1-8-4-1.9-custom.zip > /dev/null
+    (command -v unzip >/dev/null 2>&1 && unzip -uo irrlicht1-8-4-1.9-custom.zip > /dev/null) || 7z x -y irrlicht1-8-4-1.9-custom.zip > /dev/null
     mv irrlicht1-8-4-1.9-custom/include irrlicht/include
     # Technically, only code files need to be moved, and code files in lzma and aesGladman, but this is easier
     mv irrlicht1-8-4-1.9-custom/source/Irrlicht irrlicht/src
