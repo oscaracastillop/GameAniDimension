@@ -693,6 +693,7 @@ struct adventure_mode_panel_elements {
 	irr::gui::IGUIButton* btnDuelRewardCardNext{ nullptr };
 	irr::gui::IGUIButton* btnDuelRewardSaveReplay{ nullptr };
 	irr::gui::IGUIButton* btnDuelRewardAccept{ nullptr };
+	irr::gui::IGUIButton* btnDuelRewardRematch{ nullptr };
 	irr::gui::IGUIStaticText* stAdventureNPCName{ nullptr };
 	irr::gui::IGUIStaticText* stAdventureNPCLevel{ nullptr };
 	irr::gui::IGUIStaticText* stAdventureNPCDeck{ nullptr };
