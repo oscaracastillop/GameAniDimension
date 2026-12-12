@@ -1083,6 +1083,15 @@ bool MenuHandler::OnEvent(const irr::SEvent& event) {
 				}
 				break;
 			}
+			case BUTTON_DUEL_REWARD_REMATCH: {
+				if(mainGame->wDuelReward) mainGame->wDuelReward->setVisible(false);
+				mainGame->pendingDuelReward.valid = false;
+				if(mainGame->isAdventureMode) {
+					if(mainGame->btnAdventureDuel) mainGame->btnAdventureDuel->setEnabled(true);
+					mainGame->StartAdventureDuel();
+				}
+				break;
+			}
 			case BUTTON_LAN_MODE: {
 				mainGame->isAdventureMode = false;
 				mainGame->isHostingOnline = false;

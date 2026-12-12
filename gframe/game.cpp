@@ -6352,7 +6352,7 @@ void Game::PopulateEconomyScreens() {
 	pnlClanCreate = env->addStaticText(L"", irr::core::recti(0, 0, 10, 10), false, false, wClansMenu, -1, true);
 	pnlClanCreate->setBackgroundColor(irr::video::SColor(245, 10, 15, 28));
 	pnlClanCreate->setVisible(false);
-	env->addStaticText(L"CREAR CLAN (Requiere Nv. 50+ y 350,000 SS)", irr::core::recti(20, 14, 420, 38), false, false, pnlClanCreate)->setOverrideColor(irr::video::SColor(255, 251, 191, 36));
+	env->addStaticText(L"CREAR CLAN (Requiere Nv. 50+ y 100,000 SS)", irr::core::recti(20, 14, 420, 38), false, false, pnlClanCreate)->setOverrideColor(irr::video::SColor(255, 251, 191, 36));
 	env->addStaticText(L"Nombre del Clan:", irr::core::recti(20, 48, 420, 68), false, false, pnlClanCreate)->setOverrideColor(irr::video::SColor(255, 226, 232, 240));
 	ebClanCreateName = env->addEditBox(L"", irr::core::recti(20, 70, 420, 100), true, pnlClanCreate);
 	env->addStaticText(L"Descripci\u00F3n:", irr::core::recti(20, 110, 420, 130), false, false, pnlClanCreate)->setOverrideColor(irr::video::SColor(255, 226, 232, 240));
@@ -6866,8 +6866,10 @@ void Game::PopulateEconomyScreens() {
 	stDuelRewardCardInfo->setWordWrap(true);
 
 	btnDuelRewardSaveReplay = env->addButton(irr::core::recti(0, 0, 10, 10), wDuelReward, BUTTON_DUEL_REWARD_SAVE_REPLAY, L"GUARDAR REPETICION");
+	btnDuelRewardRematch = env->addButton(irr::core::recti(0, 0, 10, 10), wDuelReward, BUTTON_DUEL_REWARD_REMATCH, L"REVANCHA");
 	btnDuelRewardAccept = env->addButton(irr::core::recti(0, 0, 10, 10), wDuelReward, BUTTON_DUEL_REWARD_ACCEPT, L"ACEPTAR");
 	styleDarkBtn(btnDuelRewardSaveReplay);
+	styleDarkBtn(btnDuelRewardRematch);
 	styleCyanBtn(btnDuelRewardAccept);
 
 	ResizeEconomyScreens();
@@ -8279,11 +8281,20 @@ void Game::ResizeDuelRewardScreen() {
 	if(stDuelRewardCardInfo) stDuelRewardCardInfo->setRelativePosition(irr::core::recti(rcolX, cardAreaBot + Scale(6), rw - Scale(14), rh - Scale(64)));
 
 	irr::s32 btnY = rh - Scale(52);
-	irr::s32 btnW = Scale(205);
-	irr::s32 btnGap = Scale(24);
-	irr::s32 btnStart = (rw - (btnW * 2 + btnGap)) / 2;
-	if(btnDuelRewardSaveReplay) btnDuelRewardSaveReplay->setRelativePosition(irr::core::recti(btnStart, btnY, btnStart + btnW, btnY + Scale(38)));
-	if(btnDuelRewardAccept) btnDuelRewardAccept->setRelativePosition(irr::core::recti(btnStart + btnW + btnGap, btnY, btnStart + btnW * 2 + btnGap, btnY + Scale(38)));
+	if(isAdventureMode) {
+		irr::s32 btnW = Scale(182);
+		irr::s32 btnGap = Scale(16);
+		irr::s32 btnStart = (rw - (btnW * 3 + btnGap * 2)) / 2;
+		if(btnDuelRewardSaveReplay) btnDuelRewardSaveReplay->setRelativePosition(irr::core::recti(btnStart, btnY, btnStart + btnW, btnY + Scale(38)));
+		if(btnDuelRewardRematch) btnDuelRewardRematch->setRelativePosition(irr::core::recti(btnStart + btnW + btnGap, btnY, btnStart + btnW * 2 + btnGap, btnY + Scale(38)));
+		if(btnDuelRewardAccept) btnDuelRewardAccept->setRelativePosition(irr::core::recti(btnStart + (btnW + btnGap) * 2, btnY, btnStart + btnW * 3 + btnGap * 2, btnY + Scale(38)));
+	} else {
+		irr::s32 btnW = Scale(205);
+		irr::s32 btnGap = Scale(24);
+		irr::s32 btnStart = (rw - (btnW * 2 + btnGap)) / 2;
+		if(btnDuelRewardSaveReplay) btnDuelRewardSaveReplay->setRelativePosition(irr::core::recti(btnStart, btnY, btnStart + btnW, btnY + Scale(38)));
+		if(btnDuelRewardAccept) btnDuelRewardAccept->setRelativePosition(irr::core::recti(btnStart + btnW + btnGap, btnY, btnStart + btnW * 2 + btnGap, btnY + Scale(38)));
+	}
 }
 
 void Game::SetDuelRewardCardIndex(int idx) {
@@ -8461,6 +8472,15 @@ void Game::ShowDuelRewardWindow() {
 		btnDuelRewardSaveReplay->setUseAlphaChannel(true);
 		btnDuelRewardSaveReplay->setOverrideColor(irr::video::SColor(255, 226, 232, 240));
 	}
+	if(btnDuelRewardRematch) {
+		btnDuelRewardRematch->setImage(tFlatBtnDark);
+		btnDuelRewardRematch->setPressedImage(tFlatBtnDark);
+		btnDuelRewardRematch->setDrawBorder(false);
+		btnDuelRewardRematch->setUseAlphaChannel(true);
+		btnDuelRewardRematch->setOverrideColor(irr::video::SColor(255, 250, 204, 21));
+		btnDuelRewardRematch->setEnabled(isAdventureMode);
+		btnDuelRewardRematch->setVisible(isAdventureMode);
+	}
 	if(btnDuelRewardAccept) {
 		btnDuelRewardAccept->setImage(tFlatBtnDark);
 		btnDuelRewardAccept->setPressedImage(tFlatBtnDark);
@@ -8482,6 +8502,9 @@ void Game::ShowDuelRewardWindow() {
 	if(btnDuelRewardSaveReplay) {
 		btnDuelRewardSaveReplay->setVisible(true);
 		wDuelReward->bringToFront(btnDuelRewardSaveReplay);
+	}
+	if(btnDuelRewardRematch && isAdventureMode) {
+		wDuelReward->bringToFront(btnDuelRewardRematch);
 	}
 	if(btnDuelRewardAccept) {
 		btnDuelRewardAccept->setEnabled(true);
@@ -11549,6 +11572,9 @@ bool Game::MainLoop() {
 			}
 			if(btnDuelRewardSaveReplay && btnDuelRewardSaveReplay->isVisible()) {
 				drawNeon(btnDuelRewardSaveReplay, irr::video::SColor(200, 148, 163, 184));
+			}
+			if(btnDuelRewardRematch && btnDuelRewardRematch->isVisible()) {
+				drawNeon(btnDuelRewardRematch, irr::video::SColor(235, 250, 204, 21));
 			}
 			if(btnDuelRewardAccept && btnDuelRewardAccept->isVisible()) {
 				drawNeon(btnDuelRewardAccept, irr::video::SColor(240, 56, 189, 248));
