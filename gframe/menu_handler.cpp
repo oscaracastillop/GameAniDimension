@@ -1087,6 +1087,10 @@ bool MenuHandler::OnEvent(const irr::SEvent& event) {
 				if(mainGame->wDuelReward) mainGame->wDuelReward->setVisible(false);
 				mainGame->pendingDuelReward.valid = false;
 				if(mainGame->isAdventureMode) {
+					if(mainGame->selectedAdventureBot >= 0) {
+						if(mainGame->lstAdventureNPC) mainGame->lstAdventureNPC->setSelected(mainGame->selectedAdventureBot);
+						if(mainGame->cbAdventureNPC) mainGame->cbAdventureNPC->setSelected(mainGame->selectedAdventureBot);
+					}
 					if(mainGame->btnAdventureDuel) mainGame->btnAdventureDuel->setEnabled(true);
 					mainGame->StartAdventureDuel();
 				}
