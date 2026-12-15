@@ -9595,15 +9595,12 @@ void Game::RefreshProfileAvatarsPage() {
 				stMyAvaOrigin[slot]->setText(a.origen.empty() ? L"ORIGEN: -" : a.origen.c_str());
 			}
 		} else {
-			if(imgMyAva[slot]) imgMyAva[slot]->setVisible(false);
-			if(btnMyAvaAct[slot]) btnMyAvaAct[slot]->setVisible(false);
-			if(stMyAvaName[slot]) stMyAvaName[slot]->setText(L"");
-			if(stMyAvaStats[slot]) stMyAvaStats[slot]->setText(L"");
-			if(stMyAvaOrigin[slot]) stMyAvaOrigin[slot]->setText(L"");
+			if(wMyAvaCards[slot]) wMyAvaCards[slot]->setVisible(false);
 		}
 	}
-	int totalPages = std::max(1, (int)((profileAvatars.size() + 9) / 10));
-	if(stMyAvaPage) stMyAvaPage->setText(epro::format(L"Página {} / {}", myAvaPage + 1, totalPages).c_str());
+	if(stMyAvaPage) {
+		stMyAvaPage->setText(epro::format(L"P\u00E1gina {} / {}  ({} avatares)", myAvaPage + 1, totalPages, (int)profileAvatars.size()).c_str());
+	}
 	if(btnMyAvaPrev) btnMyAvaPrev->setEnabled(myAvaPage > 0);
 	if(btnMyAvaNext) btnMyAvaNext->setEnabled(myAvaPage + 1 < totalPages);
 	ResizeEconomyScreens();
