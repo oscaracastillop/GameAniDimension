@@ -2613,9 +2613,9 @@ void Game::ResizeAdventureMode() {
 	if(imgAdventureMedal)
 		imgAdventureMedal->setRelativePosition(irr::core::recti(rx32 + rw32 - mSize, prizeTop, rx32 + rw32, prizeTop + mSize));
 	if(stAdventurePrize)
-		stAdventurePrize->setRelativePosition(irr::core::recti(rx32, prizeTop, rx32 + prizeTextW, prizeTop + Scale(26)));
+		stAdventurePrize->setRelativePosition(irr::core::recti(rx32, prizeTop, rx32 + prizeTextW, prizeTop + std::max(Scale(26), prizeAvailH - Scale(24))));
 	if(stAdventurePrizeStatus)
-		stAdventurePrizeStatus->setRelativePosition(irr::core::recti(rx32, prizeTop + Scale(28), rx32 + prizeTextW, prizeTop + prizeAvailH));
+		stAdventurePrizeStatus->setRelativePosition(irr::core::recti(rx32, prizeTop + std::max(Scale(28), prizeAvailH - Scale(22)), rx32 + rw32, prizeTop + prizeAvailH));
 
 	// ==================== BLOQUE 4: IMAGEN DEL PERSONAJE ====================
 	if(pnlAdventureRight)
@@ -2896,18 +2896,20 @@ void Game::UpdateAdventureNPCDisplay() {
 	if (diff == 0) {
 		if (stAdventureDiffDesc)
 			stAdventureDiffDesc->setText(L"Modo Normal: Baraja estandar del duelista, ideal para practicar y sumar victorias.");
-		std::wstring premioNormalStr = npc.activoNormal
-			? epro::format(L"PREMIO NORMAL: {} StarShips", formatStarShips(npc.premioNormalStarShips))
-			: L"PREMIO NORMAL: Desactivado";
-		if (stAdventurePrize)
-			stAdventurePrize->setText(premioNormalStr.c_str());
-		if (stAdventurePrizeStatus) {
-			if (!npc.activoNormal)
-				stAdventurePrizeStatus->setText(L"Estado: Sin premio activo");
-			else if (npc.premioNormalEntregado)
-				stAdventurePrizeStatus->setText(L"Estado: Reclamado");
-			else
-				stAdventurePrizeStatus->setText(L"Estado: Disponible al ganar");
+		if (npc.activoNormal) {
+			if (stAdventurePrize) {
+				stAdventurePrize->setVisible(true);
+				stAdventurePrize->setText(epro::format(L"PREMIO NORMAL: {} StarShips", formatStarShips(npc.premioNormalStarShips)).c_str());
+			}
+			if (stAdventurePrizeStatus) {
+				stAdventurePrizeStatus->setVisible(true);
+				stAdventurePrizeStatus->setText(npc.premioNormalEntregado ? L"Estado: Reclamado" : L"Estado: Disponible al ganar");
+			}
+		} else {
+			if (stAdventurePrize)
+				stAdventurePrize->setVisible(false);
+			if (stAdventurePrizeStatus)
+				stAdventurePrizeStatus->setVisible(false);
 		}
 		if (imgAdventureMedal)
 			imgAdventureMedal->setVisible(false);
@@ -2915,13 +2917,16 @@ void Game::UpdateAdventureNPCDisplay() {
 		if (stAdventureDiffDesc)
 			stAdventureDiffDesc->setText(epro::format(L"Modo Leyenda: Baraja maestra potenciada. Req: Nivel {}+ y 10 duelos Normal.", npc.level).c_str());
 		std::wstring premioLeyendaStr = (npc.activoLeyenda && !npc.premioLeyenda.empty())
-			? epro::format(L"PREMIO LEYENDA: {}", npc.premioLeyenda)
-			: L"PREMIO LEYENDA: Por definir";
-		if (stAdventurePrize)
+			? epro::format(L"PREMIO LEYENDA: +50% EXP y +50% StarShips Base vs Normal.\n{}", npc.premioLeyenda)
+			: L"PREMIO LEYENDA: +50% EXP Base y +50% StarShips Base en comparación al modo Normal.";
+		if (stAdventurePrize) {
+			stAdventurePrize->setVisible(true);
 			stAdventurePrize->setText(premioLeyendaStr.c_str());
+		}
 
 		int faltanLeyenda = std::max(0, 10 - npc.duelosNormal);
 		if (stAdventurePrizeStatus) {
+			stAdventurePrizeStatus->setVisible(true);
 			if (npc.medallaDesbloqueada)
 				stAdventurePrizeStatus->setText(L"Estado: Medalla Desbloqueada");
 			else if (isPlayerAdmin)
