@@ -9594,6 +9594,40 @@ void Game::RefreshProfileAvatarsPage() {
 			if(stMyAvaOrigin[slot]) {
 				stMyAvaOrigin[slot]->setText(a.origen.empty() ? L"ORIGEN: -" : a.origen.c_str());
 			}
+		} else {
+			if(imgMyAva[slot]) imgMyAva[slot]->setVisible(false);
+			if(btnMyAvaAct[slot]) btnMyAvaAct[slot]->setVisible(false);
+			if(stMyAvaName[slot]) stMyAvaName[slot]->setText(L"");
+			if(stMyAvaStats[slot]) stMyAvaStats[slot]->setText(L"");
+			if(stMyAvaOrigin[slot]) stMyAvaOrigin[slot]->setText(L"");
+		}
+	}
+	int totalPages = std::max(1, (int)((profileAvatars.size() + 9) / 10));
+	if(stMyAvaPage) stMyAvaPage->setText(epro::format(L"Página {} / {}", myAvaPage + 1, totalPages).c_str());
+	if(btnMyAvaPrev) btnMyAvaPrev->setEnabled(myAvaPage > 0);
+	if(btnMyAvaNext) btnMyAvaNext->setEnabled(myAvaPage + 1 < totalPages);
+	ResizeEconomyScreens();
+}
+
+void Game::ActivateAvatarIdx(int slotIdx) {
+	int pos = myAvaPage * 10 + slotIdx;
+	if(pos < 0 || pos >= (int)profileAvatars.size()) return;
+	const auto& a = profileAvatars[pos];
+	if(a.esActivo) return;
+	nlohmann::json body;
+	body["usuarioAvatarId"] = a.usuarioAvatarId;
+	auto resp = CallSessionApi("/api/profile/avatar/activate", sessionToken, body.dump());
+	if(resp.contains("success") && resp["success"].is_boolean() && resp["success"].get<bool>()) {
+		OpenProfileAvatars();
+		FetchLobbyStatsAsync();
+	} else {
+		PopupMessage(BufferIO::DecodeUTF8(SafeJsonStr(resp, "error", "No se pudo activar el avatar.")));
+	}
+}
+
+void Game::OpenEventsHub() {
+	if(mTopMenu) mTopMenu->setVisible(false);
+	if(wBtnSettings) wBtnSettings->setVisible(false);
 	HideAllEcosystemScreens();
 	ResizeEconomyScreens();
 	wEventsHub->setVisible(true);
