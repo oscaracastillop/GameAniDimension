@@ -2861,7 +2861,7 @@ void Game::UpdateAdventureNPCDisplay() {
 			stAdventureDiffDesc->setText(epro::format(L"Modo Leyenda: Baraja maestra potenciada. Req: Nivel {}+ y 10 duelos Normal.", npc.level).c_str());
 		std::wstring premioLeyendaStr = (npc.activoLeyenda && !npc.premioLeyenda.empty())
 			? epro::format(L"PREMIO LEYENDA: +50% EXP y +50% StarShips Base vs Normal.\n{}", npc.premioLeyenda)
-			: L"PREMIO LEYENDA: +50% EXP Base y +50% StarShips Base en comparación al modo Normal.";
+			: L"PREMIO LEYENDA: +50% EXP Base y +50% StarShips Base en comparaci\u00F3n al modo Normal.";
 		if (stAdventurePrize) {
 			stAdventurePrize->setVisible(true);
 			stAdventurePrize->setText(premioLeyendaStr.c_str());
