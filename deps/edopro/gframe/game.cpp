@@ -2616,6 +2616,19 @@ void Game::ResizeAdventureMode() {
 		stAdventurePrize->setRelativePosition(irr::core::recti(rx32, prizeTop, rx32 + prizeTextW, prizeTop + std::max(Scale(26), prizeAvailH - Scale(52))));
 	if(stAdventurePrizeStatus)
 		stAdventurePrizeStatus->setRelativePosition(irr::core::recti(rx32, prizeTop + std::max(Scale(28), prizeAvailH - Scale(20)), rx32 + rw32, prizeTop + prizeAvailH));
+	if (auto* pTxt = wAdventureMode ? (irr::gui::IGUIStaticText*)wAdventureMode->getElementFromId(99101, true) : nullptr) {
+		if (auto* pBg = (irr::gui::IGUIStaticText*)wAdventureMode->getElementFromId(99102, true)) {
+			if (auto* pFill = (irr::gui::IGUIStaticText*)wAdventureMode->getElementFromId(99103, true)) {
+				int bx = rx32;
+				int bw = std::max(100, rw32);
+				int by = prizeTop + std::max(Scale(28), prizeAvailH - Scale(20)) - Scale(28);
+				pTxt->setRelativePosition(irr::core::recti(bx, by, bx + bw, by + Scale(16)));
+				pBg->setRelativePosition(irr::core::recti(bx, by + Scale(18), bx + bw, by + Scale(25)));
+				int curW = std::max(2, pFill->getRelativePosition().getWidth());
+				pFill->setRelativePosition(irr::core::recti(bx, by + Scale(18), bx + std::min(bw, curW), by + Scale(25)));
+			}
+		}
+	}
 
 	// ==================== BLOQUE 4: IMAGEN DEL PERSONAJE ====================
 	if(pnlAdventureRight)
@@ -2669,13 +2682,13 @@ void Game::OnAdventureSeriesChanged() {
 		static irr::gui::IGUIStaticText* s_stAdvProgFill = nullptr;
 		auto env = device->getGUIEnvironment();
 		if (!s_stAdvProgTxt && env && wAdventureMode) {
-			s_stAdvProgTxt = env->addStaticText(L"", irr::core::recti(0, 0, 10, 10), false, false, wAdventureMode);
+			s_stAdvProgTxt = env->addStaticText(L"", irr::core::recti(0, 0, 10, 10), false, false, wAdventureMode, 99101);
 			s_stAdvProgTxt->setOverrideColor(irr::video::SColor(255, 125, 211, 252));
 			if (loginCardDescFont) s_stAdvProgTxt->setOverrideFont(loginCardDescFont);
-			s_stAdvProgBg = env->addStaticText(L"", irr::core::recti(0, 0, 10, 10), false, false, wAdventureMode);
+			s_stAdvProgBg = env->addStaticText(L"", irr::core::recti(0, 0, 10, 10), false, false, wAdventureMode, 99102);
 			s_stAdvProgBg->setDrawBackground(true);
 			s_stAdvProgBg->setBackgroundColor(irr::video::SColor(255, 15, 23, 42));
-			s_stAdvProgFill = env->addStaticText(L"", irr::core::recti(0, 0, 10, 10), false, false, wAdventureMode);
+			s_stAdvProgFill = env->addStaticText(L"", irr::core::recti(0, 0, 10, 10), false, false, wAdventureMode, 99103);
 			s_stAdvProgFill->setDrawBackground(true);
 			s_stAdvProgFill->setBackgroundColor(irr::video::SColor(255, 56, 189, 248));
 		}
