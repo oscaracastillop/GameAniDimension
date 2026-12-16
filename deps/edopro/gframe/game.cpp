@@ -2613,9 +2613,9 @@ void Game::ResizeAdventureMode() {
 	if(imgAdventureMedal)
 		imgAdventureMedal->setRelativePosition(irr::core::recti(rx32 + rw32 - mSize, prizeTop, rx32 + rw32, prizeTop + mSize));
 	if(stAdventurePrize)
-		stAdventurePrize->setRelativePosition(irr::core::recti(rx32, prizeTop, rx32 + prizeTextW, prizeTop + std::max(Scale(26), prizeAvailH - Scale(24))));
+		stAdventurePrize->setRelativePosition(irr::core::recti(rx32, prizeTop, rx32 + prizeTextW, prizeTop + std::max(Scale(26), prizeAvailH - Scale(52))));
 	if(stAdventurePrizeStatus)
-		stAdventurePrizeStatus->setRelativePosition(irr::core::recti(rx32, prizeTop + std::max(Scale(28), prizeAvailH - Scale(22)), rx32 + rw32, prizeTop + prizeAvailH));
+		stAdventurePrizeStatus->setRelativePosition(irr::core::recti(rx32, prizeTop + std::max(Scale(28), prizeAvailH - Scale(20)), rx32 + rw32, prizeTop + prizeAvailH));
 
 	// ==================== BLOQUE 4: IMAGEN DEL PERSONAJE ====================
 	if(pnlAdventureRight)
@@ -2661,31 +2661,53 @@ void Game::OnAdventureSeriesChanged() {
 	ResizeAdventureMode();
 
 	if (stAdventureTitle) {
-		std::wstring titleText = L"MODO AVENTURA ANI DIMENSION";
+		stAdventureTitle->setText(L"MODO AVENTURA ANI DIMENSION");
+	}
+	{
+		static irr::gui::IGUIStaticText* s_stAdvProgTxt = nullptr;
+		static irr::gui::IGUIStaticText* s_stAdvProgBg = nullptr;
+		static irr::gui::IGUIStaticText* s_stAdvProgFill = nullptr;
+		auto env = device->getGUIEnvironment();
+		if (!s_stAdvProgTxt && env && wAdventureMode) {
+			s_stAdvProgTxt = env->addStaticText(L"", irr::core::recti(0, 0, 10, 10), false, false, wAdventureMode);
+			s_stAdvProgTxt->setOverrideColor(irr::video::SColor(255, 125, 211, 252));
+			if (loginCardDescFont) s_stAdvProgTxt->setOverrideFont(loginCardDescFont);
+			s_stAdvProgBg = env->addStaticText(L"", irr::core::recti(0, 0, 10, 10), false, false, wAdventureMode);
+			s_stAdvProgBg->setDrawBackground(true);
+			s_stAdvProgBg->setBackgroundColor(irr::video::SColor(255, 15, 23, 42));
+			s_stAdvProgFill = env->addStaticText(L"", irr::core::recti(0, 0, 10, 10), false, false, wAdventureMode);
+			s_stAdvProgFill->setDrawBackground(true);
+			s_stAdvProgFill->setBackgroundColor(irr::video::SColor(255, 56, 189, 248));
+		}
+		int lvS = 1;
+		double pct = 0.0;
 		try {
 			auto spJson = FetchAdventureApi(epro::format("/api/adventure/series-progress?token={}", sessionToken));
 			if (spJson.contains("series") && spJson["series"].is_array()) {
 				for (const auto& sp : spJson["series"]) {
 					if (sp.value("serieId", 0) == series.id) {
-						int lvS = sp.value("nivelSerie", 1);
+						lvS = sp.value("nivelSerie", 1);
 						long long expS = sp.value("expSerie", 1LL);
 						long long expMin = sp.value("expMin", 0LL);
 						long long expNext = sp.value("expNext", 100LL);
-						int pct = 100;
-						if (lvS < 150 && expNext > expMin) {
-							pct = (int)std::clamp<long long>(((expS - expMin) * 100) / (expNext - expMin), 0, 100);
-						}
-						int filled = pct / 10;
-						std::wstring bar = L"[";
-						for (int b = 0; b < 10; b++) bar += (b < filled) ? L"\u2588" : L"\u2591";
-						bar += L"]";
-						titleText = epro::format(L"MODO AVENTURA   |   Nivel Serie: {}/150  {} {}%", lvS, bar, pct);
+						if (lvS >= 150) pct = 100.0;
+						else if (expNext > expMin) pct = std::clamp(((double)(expS - expMin) * 100.0) / (double)(expNext - expMin), 0.0, 100.0);
 						break;
 					}
 				}
 			}
 		} catch (...) {}
-		stAdventureTitle->setText(titleText.c_str());
+		if (s_stAdvProgTxt && s_stAdvProgBg && s_stAdvProgFill && stAdventurePrizeStatus) {
+			auto rStat = stAdventurePrizeStatus->getRelativePosition();
+			int bx = rStat.UpperLeftCorner.X;
+			int bw = std::max(100, rStat.getWidth());
+			int by = rStat.UpperLeftCorner.Y - Scale(28);
+			s_stAdvProgTxt->setText(epro::format(L"Nivel de Serie: Nv. {} / 150 ({:.1f}%)", lvS, pct).c_str());
+			s_stAdvProgTxt->setRelativePosition(irr::core::recti(bx, by, bx + bw, by + Scale(16)));
+			s_stAdvProgBg->setRelativePosition(irr::core::recti(bx, by + Scale(18), bx + bw, by + Scale(25)));
+			int fillW = std::max(2, (int)(bw * (pct / 100.0)));
+			s_stAdvProgFill->setRelativePosition(irr::core::recti(bx, by + Scale(18), bx + fillW, by + Scale(25)));
+		}
 	}
 
 	// Fetch Arcos for selected Series
