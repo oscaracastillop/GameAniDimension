@@ -3014,7 +3014,7 @@ void Game::UpdateAdventureNPCDisplay() {
 		}
 	}
 
-	if (btnAdventureStart) {
+	if (btnAdventureDuel) {
 		nlohmann::json CallSessionApi(const std::string& path, const std::string& token, const std::string& jsonBody);
 		bool canChallenge = isPlayerAdmin;
 		if (!canChallenge) {
@@ -3033,7 +3033,7 @@ void Game::UpdateAdventureNPCDisplay() {
 				}
 			} catch (...) { canChallenge = true; }
 		}
-		btnAdventureStart->setEnabled(canChallenge);
+		btnAdventureDuel->setEnabled(canChallenge);
 	}
 
 	if (stAdventureStatsText) {
