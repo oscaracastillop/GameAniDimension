@@ -2957,6 +2957,27 @@ void Game::UpdateAdventureNPCDisplay() {
 		}
 	}
 
+	if (btnAdventureStart) {
+		bool canChallenge = isPlayerAdmin;
+		if (!canChallenge) {
+			try {
+				nlohmann::json chkBody;
+				chkBody["npcId"] = npc.id;
+				chkBody["modalidad"] = (diff == 0) ? "NPC_NORMAL" : "NPC_LEYENDA";
+				auto chkResp = CallSessionApi("/api/adventure/challenge", sessionToken, chkBody.dump());
+				canChallenge = chkResp.value("allowed", false);
+				if (!canChallenge && stAdventurePrizeStatus && chkResp.contains("error") && chkResp["error"].is_string()) {
+					std::string errS = chkResp["error"].get<std::string>();
+					if (!errS.empty()) {
+						stAdventurePrizeStatus->setVisible(true);
+						stAdventurePrizeStatus->setText(BufferIO::DecodeUTF8(errS).c_str());
+					}
+				}
+			} catch (...) { canChallenge = true; }
+		}
+		btnAdventureStart->setEnabled(canChallenge);
+	}
+
 	if (stAdventureStatsText) {
 		int userTotal = npc.userWins + npc.userLosses;
 		double userWr = userTotal > 0 ? (npc.userWins * 100.0 / userTotal) : 0.0;
