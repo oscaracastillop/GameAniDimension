@@ -2958,6 +2958,7 @@ void Game::UpdateAdventureNPCDisplay() {
 	}
 
 	if (btnAdventureStart) {
+		nlohmann::json CallSessionApi(const std::string& path, const std::string& token, const std::string& jsonBody);
 		bool canChallenge = isPlayerAdmin;
 		if (!canChallenge) {
 			try {
