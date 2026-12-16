@@ -2660,6 +2660,34 @@ void Game::OnAdventureSeriesChanged() {
 		imgAdventureSeriesLogo->setVisible(false);
 	ResizeAdventureMode();
 
+	if (stAdventureTitle) {
+		std::wstring titleText = L"MODO AVENTURA ANI DIMENSION";
+		try {
+			auto spJson = CallSessionApi("/api/adventure/series-progress", sessionToken, "");
+			if (spJson.contains("series") && spJson["series"].is_array()) {
+				for (const auto& sp : spJson["series"]) {
+					if (sp.value("serieId", 0) == series.id) {
+						int lvS = sp.value("nivelSerie", 1);
+						long long expS = sp.value("expSerie", 1LL);
+						long long expMin = sp.value("expMin", 0LL);
+						long long expNext = sp.value("expNext", 100LL);
+						int pct = 100;
+						if (lvS < 150 && expNext > expMin) {
+							pct = (int)std::clamp<long long>(((expS - expMin) * 100) / (expNext - expMin), 0, 100);
+						}
+						int filled = pct / 10;
+						std::wstring bar = L"[";
+						for (int b = 0; b < 10; b++) bar += (b < filled) ? L"\u2588" : L"\u2591";
+						bar += L"]";
+						titleText = epro::format(L"MODO AVENTURA   |   Nivel Serie: {}/150  {} {}%", lvS, bar, pct);
+						break;
+					}
+				}
+			}
+		} catch (...) {}
+		stAdventureTitle->setText(titleText.c_str());
+	}
+
 	// Fetch Arcos for selected Series
 	adventureArcList.clear();
 	cbAdventureArc->clear();
