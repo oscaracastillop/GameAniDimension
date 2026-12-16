@@ -2663,7 +2663,7 @@ void Game::OnAdventureSeriesChanged() {
 	if (stAdventureTitle) {
 		std::wstring titleText = L"MODO AVENTURA ANI DIMENSION";
 		try {
-			auto spJson = FetchAdventureApi("/api/adventure/series-progress");
+			auto spJson = FetchAdventureApi(epro::format("/api/adventure/series-progress?token={}", sessionToken));
 			if (spJson.contains("series") && spJson["series"].is_array()) {
 				for (const auto& sp : spJson["series"]) {
 					if (sp.value("serieId", 0) == series.id) {
