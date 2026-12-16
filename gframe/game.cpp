@@ -4216,7 +4216,7 @@ void Game::SubmitLogin() {
 		nlohmann::json bodyJson = {
 			{ "login", loginStr },
 			{ "password", passStr },
-			{ "plataforma", plataforma }, { "clientVersion", "1.0.0" }
+			{ "plataforma", plataforma }, { "clientVersion", "1.0.1" }
 		};
 		std::string payload = bodyJson.dump();
 		std::vector<std::string> endpoints;
