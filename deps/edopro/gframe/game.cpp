@@ -3015,14 +3015,10 @@ void Game::UpdateAdventureNPCDisplay() {
 	}
 
 	if (btnAdventureDuel) {
-		nlohmann::json CallSessionApi(const std::string& path, const std::string& token, const std::string& jsonBody);
 		bool canChallenge = isPlayerAdmin;
 		if (!canChallenge) {
 			try {
-				nlohmann::json chkBody;
-				chkBody["npcId"] = npc.id;
-				chkBody["modalidad"] = (diff == 0) ? "NPC_NORMAL" : "NPC_LEYENDA";
-				auto chkResp = CallSessionApi("/api/adventure/challenge", sessionToken, chkBody.dump());
+				auto chkResp = FetchAdventureApi(epro::format("/api/adventure/challenge?token={}&npcId={}&modalidad={}", sessionToken, npc.id, (diff == 0) ? "NPC_NORMAL" : "NPC_LEYENDA"));
 				canChallenge = chkResp.value("allowed", false);
 				if (!canChallenge && stAdventurePrizeStatus && chkResp.contains("error") && chkResp["error"].is_string()) {
 					std::string errS = chkResp["error"].get<std::string>();
