@@ -1796,6 +1796,12 @@ void Game::PopulateGameHostWindows() {
 		cbHostDuelType->addItem(L"Amistoso (Sin premios)", 0);
 		cbHostDuelType->addItem(L"Ranked (Con EXP/SS)", 1);
 		cbHostDuelType->setSelected(1);
+		try {
+			auto tCfg = FetchAdventureApi("/api/torneos/config");
+			if (tCfg.value("torneoHabilitado", false)) {
+				cbHostDuelType->addItem(L"Torneo (Oficial)", 2);
+			}
+		} catch (...) {}
 
 		env->addStaticText(L"Nivel M\u00EDn / M\u00E1x:", Scale(18, 162, 150, 182), false, false, tDuelSettings);
 		ebHostMinLevel = env->addEditBox(L"1", Scale(155, 158, 215, 183), true, tDuelSettings, EDITBOX_NUMERIC);
