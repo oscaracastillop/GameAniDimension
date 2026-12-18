@@ -80,7 +80,7 @@ inline T AlignElementWithParent(T elem) {
 }
 
 namespace ygo {
-static nlohmann::json FetchAdventureApi(const std::string& endpoint, const std::string& authToken = "");
+static nlohmann::json FetchAdventureApi(const std::string& endpoint, const std::string& authToken);
 
 #if EDOPRO_ANDROID || EDOPRO_IOS
 #define AddComboBox(env, ...) irr::gui::CGUICustomComboBox::addCustomComboBox(env, __VA_ARGS__)
@@ -1829,7 +1829,7 @@ void Game::PopulateGameHostWindows() {
 		cbHostDuelType->addItem(L"Ranked (Con EXP/SS)", 1);
 		cbHostDuelType->setSelected(1);
 		try {
-			auto tCfg = FetchAdventureApi("/api/torneos/config");
+			auto tCfg = FetchAdventureApi("/api/torneos/config", "");
 			if (tCfg.value("torneoHabilitado", false)) {
 				cbHostDuelType->addItem(L"Torneo (Oficial)", 2);
 			}
@@ -9697,7 +9697,4 @@ void Game::ActivateAvatarIdx(int slotIdx) {
 	if(pos < 0 || pos >= (int)profileAvatars.size()) return;
 	const auto& a = profileAvatars[pos];
 	if(a.esActivo) return;
-	nlohmann::json body;
-	body["usuarioAvatarId"] = a.usuarioAvatarId;
-	auto resp = CallSessionApi("/api/profile/avatar/activate", sessionToken, body.dump());
 ... [truncated for diff preview]
