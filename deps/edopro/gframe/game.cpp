@@ -1828,6 +1828,7 @@ void Game::PopulateGameHostWindows() {
 		cbHostDuelType->addItem(L"Ranked (Con EXP/SS)", 1);
 		cbHostDuelType->setSelected(1);
 		try {
+			static nlohmann::json FetchAdventureApi(const std::string& endpoint, const std::string& authToken = "");
 			auto tCfg = FetchAdventureApi("/api/torneos/config");
 			if (tCfg.value("torneoHabilitado", false)) {
 				cbHostDuelType->addItem(L"Torneo (Oficial)", 2);
