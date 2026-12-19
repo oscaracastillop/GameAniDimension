@@ -2151,7 +2151,8 @@ static nlohmann::json FetchAdventureApi(const std::string& endpoint, const std::
 		curl_easy_setopt(curl_handle, CURLOPT_URL, apiUrl.c_str());
 		curl_easy_setopt(curl_handle, CURLOPT_FAILONERROR, 1L);
 		curl_easy_setopt(curl_handle, CURLOPT_CONNECTTIMEOUT, 4L);
-		curl_easy_setopt(curl_handle, CURLOPT_TIMEOUT, 15L);
+		curl_easy_setopt(curl_handle, CURLOPT_CONNECTTIMEOUT, 2L);
+		curl_easy_setopt(curl_handle, CURLOPT_TIMEOUT, 3L);
 		curl_easy_setopt(curl_handle, CURLOPT_SSL_VERIFYPEER, 0L);
 		curl_easy_setopt(curl_handle, CURLOPT_SSL_VERIFYHOST, 0L);
 		curl_easy_setopt(curl_handle, CURLOPT_WRITEFUNCTION, NpcHttpCallback);
@@ -4563,7 +4564,8 @@ static nlohmann::json CallSessionApi(const std::string& endpoint, const std::str
 		curl_easy_setopt(curl_handle, CURLOPT_URL, url.c_str());
 		curl_easy_setopt(curl_handle, CURLOPT_HTTPHEADER, headers);
 		curl_easy_setopt(curl_handle, CURLOPT_CONNECTTIMEOUT, 4L);
-		curl_easy_setopt(curl_handle, CURLOPT_TIMEOUT, 15L);
+		curl_easy_setopt(curl_handle, CURLOPT_CONNECTTIMEOUT, 2L);
+		curl_easy_setopt(curl_handle, CURLOPT_TIMEOUT, 3L);
 		curl_easy_setopt(curl_handle, CURLOPT_SSL_VERIFYPEER, 0L);
 		curl_easy_setopt(curl_handle, CURLOPT_SSL_VERIFYHOST, 0L);
 		curl_easy_setopt(curl_handle, CURLOPT_WRITEFUNCTION, NpcHttpCallback);
