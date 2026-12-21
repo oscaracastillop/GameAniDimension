@@ -6286,11 +6286,11 @@ void Game::PopulateEconomyScreens() {
 			if(loginCardDescFont) btnOrbSelect[i]->setOverrideFont(loginCardDescFont);
 		}
 		pnlOrbsRight = makePanel(wOrbsEvent);
-		stOrbsSelInfo = env->addStaticText(L"Atributo: OSCURIDAD\nRareza: Com\u00FAn (5 Orbes)", irr::core::recti(0, 0, 10, 10), false, true, pnlOrbsRight);
+		stOrbsSelInfo = env->addStaticText(L"Atributo: OSCURIDAD\nRareza: Com\u00FAn (10 Orbes)", irr::core::recti(0, 0, 10, 10), false, true, pnlOrbsRight);
 		stOrbsSelInfo->setWordWrap(true);
 		stOrbsSelInfo->setOverrideColor(irr::video::SColor(255, 226, 232, 240));
 		if(loginCardDescFont) stOrbsSelInfo->setOverrideFont(loginCardDescFont);
-		const wchar_t* rarLabels[5] = { L"Com\u00FAn (5)", L"Rara (12)", L"Super Rara (25)", L"Ultra Rara (50)", L"Secreta (100)" };
+		const wchar_t* rarLabels[5] = { L"Com\u00FAn (10)", L"Rara (25)", L"Super Rara (60)", L"Ultra Rara (120)", L"Secreta (250)" };
 		for(int r = 0; r < 5; ++r) {
 			btnOrbRarities[r] = env->addButton(irr::core::recti(0, 0, 10, 10), pnlOrbsRight, BUTTON_ORBS_RAR_0 + r, rarLabels[r]);
 			styleDarkBtn(btnOrbRarities[r]);
@@ -9909,11 +9909,19 @@ void Game::OpenOrbsEvent() {
 void Game::RefreshOrbsSelection() {
 	static const wchar_t* attrNames[9] = { L"OSCURIDAD", L"LUZ", L"TIERRA", L"AGUA", L"FUEGO", L"VIENTO", L"DIVINO", L"MAGIA", L"TRAMPA" };
 	static const wchar_t* rarNames[5] = { L"Com\u00FAn", L"Rara", L"Super Rara", L"Ultra Rara", L"Secreta" };
-	static const int rarCosts[5] = { 5, 12, 25, 50, 100 };
-	if(selectedOrbAttr < 0 || selectedOrbAttr >= 9) selectedOrbAttr = 0;
+	static const int rarCosts[5] = { 10, 25, 60, 120, 250 };
+	if(selectedOrbAttr < 0 || selectedOrbAttr >= 9 || selectedOrbAttr == 6) selectedOrbAttr = 0;
 	if(selectedOrbRar < 0 || selectedOrbRar >= 5) selectedOrbRar = 0;
 	for(int i = 0; i < 9; ++i) {
-		if(btnOrbSelect[i]) btnOrbSelect[i]->setText(i == selectedOrbAttr ? L"Seleccionado" : L"Elegir");
+		if(btnOrbSelect[i]) {
+			if(i == 6) {
+				btnOrbSelect[i]->setEnabled(false);
+				btnOrbSelect[i]->setText(L"Deshabilitado");
+			} else {
+				btnOrbSelect[i]->setEnabled(true);
+				btnOrbSelect[i]->setText(i == selectedOrbAttr ? L"Seleccionado" : L"Elegir");
+			}
+		}
 	}
 	if(stOrbsSelInfo) {
 		stOrbsSelInfo->setText(epro::format(L"Atributo: {} ({} disp.)\nRareza: {} | Costo: {} Orbes",
@@ -9925,6 +9933,10 @@ void Game::ExchangeSelectedOrbs() {
 	static const char* attrKeys[9] = { "OSCURIDAD", "LUZ", "TIERRA", "AGUA", "FUEGO", "VIENTO", "DIVINO", "MAGIA", "TRAMPA" };
 	static const char* rarKeys[5] = { "Comun", "Rara", "Super Rara", "Ultra Rara", "Secreta" };
 	if(selectedOrbAttr < 0 || selectedOrbAttr >= 9 || selectedOrbRar < 0 || selectedOrbRar >= 5) return;
+	if(selectedOrbAttr == 6) {
+		PopupMessage(L"Orbes de Esencia", L"El canje de Orbes DIVINO est\u00E1 deshabilitado.");
+		return;
+	}
 	nlohmann::json body = { {"atributo", attrKeys[selectedOrbAttr]}, {"rareza", rarKeys[selectedOrbRar]} };
 	auto resp = CallSessionApi("/api/events/orbs/exchange", sessionToken, body.dump());
 	if(resp.contains("success") && resp["success"].is_boolean() && resp["success"].get<bool>()) {
