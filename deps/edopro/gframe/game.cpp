@@ -2670,6 +2670,9 @@ void Game::ResizeAdventureMode() {
 	}
 }
 
+static int s_advRestoreArcId = -1;
+static int s_advRestoreNpcId = -1;
+
 void Game::OnAdventureSeriesChanged() {
 	int sel = cbAdventureSeries->getSelected();
 	if (sel < 0 || sel >= (int)adventureSeriesList.size())
@@ -2773,8 +2776,19 @@ void Game::OnAdventureSeriesChanged() {
 	for (size_t i = 0; i < adventureArcList.size(); ++i) {
 		cbAdventureArc->addItem(adventureArcList[i].name.c_str(), (int)i);
 	}
-	if (cbAdventureArc->getItemCount() > 0)
-		cbAdventureArc->setSelected(0);
+	if (cbAdventureArc->getItemCount() > 0) {
+		int arcSel = 0;
+		if (s_advRestoreArcId >= 0) {
+			for (size_t i = 0; i < adventureArcList.size(); ++i) {
+				if (adventureArcList[i].id == s_advRestoreArcId) {
+					arcSel = (int)i;
+					break;
+				}
+			}
+			s_advRestoreArcId = -1;
+		}
+		cbAdventureArc->setSelected(arcSel);
+	}
 
 	ApplyAdventureSelectFont(cbAdventureSeries);
 	ApplyAdventureSelectFont(cbAdventureArc);
@@ -2897,6 +2911,15 @@ void Game::OnAdventureArcChanged() {
 	}
 
 	int initialSel = (firstUnlockedIdx >= 0) ? firstUnlockedIdx : 0;
+	if (s_advRestoreNpcId >= 0) {
+		for (size_t i = 0; i < adventureNpcList.size(); ++i) {
+			if (adventureNpcList[i].id == s_advRestoreNpcId) {
+				initialSel = (int)i;
+				break;
+			}
+		}
+		s_advRestoreNpcId = -1;
+	}
 	if (lstAdventureNPC->getItemCount() > 0) {
 		lstAdventureNPC->setSelected(initialSel);
 		cbAdventureNPC->setSelected(initialSel);
@@ -3096,6 +3119,28 @@ void Game::UpdateAdventureNPCDisplay() {
 }
 
 void Game::RefreshAdventureMode() {
+	int prevSeriesId = -1;
+	if (cbAdventureSeries) {
+		int sIdx = cbAdventureSeries->getSelected();
+		if (sIdx >= 0 && sIdx < (int)adventureSeriesList.size())
+			prevSeriesId = adventureSeriesList[sIdx].id;
+	}
+	s_advRestoreArcId = -1;
+	if (cbAdventureArc) {
+		int aIdx = cbAdventureArc->getSelected();
+		if (aIdx >= 0 && aIdx < (int)adventureArcList.size())
+			s_advRestoreArcId = adventureArcList[aIdx].id;
+	}
+	s_advRestoreNpcId = -1;
+	{
+		int nIdx = lstAdventureNPC ? lstAdventureNPC->getSelected() : -1;
+		if (nIdx < 0 && cbAdventureNPC)
+			nIdx = cbAdventureNPC->getSelected();
+		if (nIdx >= 0 && nIdx < (int)adventureNpcList.size())
+			s_advRestoreNpcId = adventureNpcList[nIdx].id;
+	}
+	int prevDifficulty = cbAdventureDifficulty ? cbAdventureDifficulty->getSelected() : -1;
+
 	adventureSeriesList.clear();
 	cbAdventureSeries->clear();
 
@@ -3148,8 +3193,18 @@ void Game::RefreshAdventureMode() {
 	for (size_t i = 0; i < adventureSeriesList.size(); ++i) {
 		cbAdventureSeries->addItem(adventureSeriesList[i].name.c_str(), (int)i);
 	}
-	if (cbAdventureSeries->getItemCount() > 0)
-		cbAdventureSeries->setSelected(0);
+	if (cbAdventureSeries->getItemCount() > 0) {
+		int serSel = 0;
+		if (prevSeriesId >= 0) {
+			for (size_t i = 0; i < adventureSeriesList.size(); ++i) {
+				if (adventureSeriesList[i].id == prevSeriesId) {
+					serSel = (int)i;
+					break;
+				}
+			}
+		}
+		cbAdventureSeries->setSelected(serSel);
+	}
 
 	RefreshDeck(cbAdventureUserDeck);
 	if (!gGameConfig->lastdeck.empty()) {
@@ -3170,6 +3225,11 @@ void Game::RefreshAdventureMode() {
 	ApplyAdventureSelectFont(cbAdventureDifficulty);
 
 	OnAdventureSeriesChanged();
+	s_advRestoreArcId = -1;
+	s_advRestoreNpcId = -1;
+	if (prevDifficulty >= 0 && cbAdventureDifficulty && prevDifficulty < (int)cbAdventureDifficulty->getItemCount()) {
+		cbAdventureDifficulty->setSelected(prevDifficulty);
+	}
 }
 
 void Game::StartAdventureDuel() {
