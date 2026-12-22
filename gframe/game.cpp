@@ -9954,7 +9954,7 @@ void Game::AnnounceRoomWhatsApp() {
 	std::string permitidas = extractField(r1, L"Cartas Permitidas:", L"OCG/TCG");
 	std::string teamFmt = BufferIO::EncodeUTF8(epro::format(L"{} vs {}", (int)dInfo.team1, (int)dInfo.team2));
 	std::string matchFmt = extractField(r1, L"Modo de Duelo:", L"Mejor de 1");
-	std::string modo = teamFmt + " \u2022 " + matchFmt;
+	std::string modo = teamFmt + " | " + matchFmt;
 	std::string tiempo = extractField(r1, L"Tiempo L\u00EDmite:", epro::format(L"{}s", dInfo.time_limit));
 	std::string lp = extractField(r2, L"Puntos de Vida Iniciales:", L"8000");
 	std::string tipo = currentRoomIsRanked ? "Ranked (Con EXP/SS)" : "Amistoso (Sin premios)";
