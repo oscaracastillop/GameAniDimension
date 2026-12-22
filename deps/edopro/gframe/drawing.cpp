@@ -1382,6 +1382,12 @@ void Game::DrawDeckBd() {
 		const irr::core::recti rect = Resize(805, 160, 1020, 630);
 
 		//loads the thumb of one card before and one after to make the scroll smoother
+		std::unordered_map<uint32_t, int> deckCounts;
+		if(isLoggedIn) {
+			for(const auto& c : current_deck.main) if(c) deckCounts[c->code]++;
+			for(const auto& c : current_deck.extra) if(c) deckCounts[c->code]++;
+			for(const auto& c : current_deck.side) if(c) deckCounts[c->code]++;
+		}
 		int i = (card_position > 0) ? -1 : 0;
 		for(; i < 9 && (i + card_position) < (int)deckBuilder.results.size(); ++i) {
 			auto ptr = deckBuilder.results[i + card_position];
@@ -1389,24 +1395,24 @@ void Game::DrawDeckBd() {
 				driver->draw2DRectangle(skin::DECK_WINDOW_HOVERED_CARD_RESULT_VAL, Resize(806, height_offset + 164 + i * 66, 1019, height_offset + 230 + i * 66), &rect);
 			DrawThumb(ptr, irr::core::vector2di(810, height_offset + 165 + i * 66), deckBuilder.filterList, false, &rect, draw_thumb);
 			if(ptr->type & TYPE_MONSTER) {
-				DrawShadowTextPos(textFont, gDataManager->GetName(ptr->code), Resize(859, height_offset + 164 + i * 66, 955, height_offset + 185 + i * 66),
-								  Resize(860, height_offset + 165 + i * 66, 955, height_offset + 185 + i * 66), 0xffffffff, 0xff000000, false, false, &rect);
+				DrawShadowTextPos(textFont, gDataManager->GetName(ptr->code), Resize(859, height_offset + 163 + i * 66, 1015, height_offset + 179 + i * 66),
+								  Resize(860, height_offset + 164 + i * 66, 1015, height_offset + 179 + i * 66), 0xffffffff, 0xff000000, false, false, &rect);
 				if(ptr->type & TYPE_LINK) {
 					DrawShadowTextPos(textFont, epro::format(L"{}/{}", gDataManager->FormatAttribute(ptr->attribute), gDataManager->FormatRace(ptr->race)),
-									  Resize(859, height_offset + 186 + i * 66, 955, height_offset + 207 + i * 66),
-									  Resize(860, height_offset + 187 + i * 66, 955, height_offset + 207 + i * 66), 0xffffffff, 0xff000000, false, false, &rect);
+									  Resize(859, height_offset + 179 + i * 66, 1015, height_offset + 195 + i * 66),
+									  Resize(860, height_offset + 180 + i * 66, 1015, height_offset + 195 + i * 66), 0xffffffff, 0xff000000, false, false, &rect);
 				} else {
 					const wchar_t* form = L"\u2605";
 					if(ptr->type & TYPE_XYZ) form = L"\u2606";
 					DrawShadowTextPos(textFont, epro::format(L"{}/{} {}{}", gDataManager->FormatAttribute(ptr->attribute), gDataManager->FormatRace(ptr->race), form, ptr->level),
-									  Resize(859, height_offset + 186 + i * 66, 955, height_offset + 207 + i * 66),
-									  Resize(860, height_offset + 187 + i * 66, 955, height_offset + 207 + i * 66), 0xffffffff, 0xff000000, false, false, &rect);
+									  Resize(859, height_offset + 179 + i * 66, 1015, height_offset + 195 + i * 66),
+									  Resize(860, height_offset + 180 + i * 66, 1015, height_offset + 195 + i * 66), 0xffffffff, 0xff000000, false, false, &rect);
 				}
 			} else {
-				DrawShadowTextPos(textFont, gDataManager->GetName(ptr->code), Resize(859, height_offset + 164 + i * 66, 955, height_offset + 185 + i * 66),
-								  Resize(860, height_offset + 165 + i * 66, 955, height_offset + 185 + i * 66), 0xffffffff, 0xff000000, false, false, &rect);
-				DrawShadowTextPos(textFont, gDataManager->FormatType(ptr->type), Resize(859, height_offset + 186 + i * 66, 955, height_offset + 207 + i * 66),
-								  Resize(860, height_offset + 187 + i * 66, 955, height_offset + 207 + i * 66), 0xffffffff, 0xff000000, false, false, &rect);
+				DrawShadowTextPos(textFont, gDataManager->GetName(ptr->code), Resize(859, height_offset + 163 + i * 66, 1015, height_offset + 179 + i * 66),
+								  Resize(860, height_offset + 164 + i * 66, 1015, height_offset + 179 + i * 66), 0xffffffff, 0xff000000, false, false, &rect);
+				DrawShadowTextPos(textFont, gDataManager->FormatType(ptr->type), Resize(859, height_offset + 179 + i * 66, 1015, height_offset + 195 + i * 66),
+								  Resize(860, height_offset + 180 + i * 66, 1015, height_offset + 195 + i * 66), 0xffffffff, 0xff000000, false, false, &rect);
 			}
 			auto GetScopeString = [&ptr]()->std::wstring {
 				auto scope = gDataManager->FormatScope(ptr->ot, true);
@@ -1414,18 +1420,13 @@ void Game::DrawDeckBd() {
 					std::wstring buffer;
 					if(ptr->type & TYPE_LINK) {
 						if(ptr->attack < 0)
-							buffer = epro::format(L"?/Link {}\t", ptr->level);
+							buffer = epro::format(L"ATK ? / Link {}", ptr->level);
 						else
-							buffer = epro::format(L"{}/Link {}\t", ptr->attack, ptr->level);
+							buffer = epro::format(L"ATK {} / Link {}", ptr->attack, ptr->level);
 					} else {
-						if(ptr->attack < 0 && ptr->defense < 0)
-							buffer = L"?/?";
-						else if(ptr->attack < 0)
-							buffer = epro::format(L"?/{}", ptr->defense);
-						else if(ptr->defense < 0)
-							buffer = epro::format(L"{}/?", ptr->attack);
-						else
-							buffer = epro::format(L"{}/{}", ptr->attack, ptr->defense);
+						std::wstring sAtk = (ptr->attack < 0) ? L"?" : std::to_wstring(ptr->attack);
+						std::wstring sDef = (ptr->defense < 0) ? L"?" : std::to_wstring(ptr->defense);
+						buffer = epro::format(L"ATK {} / DEF {}", sAtk, sDef);
 					}
 					if(ptr->type & TYPE_PENDULUM)
 						buffer.append(epro::format(L" {}/{}", ptr->lscale, ptr->rscale));
@@ -1438,13 +1439,31 @@ void Game::DrawDeckBd() {
 				return L"";
 			};
 			std::wstring scopeLine = GetScopeString();
+			if(!scopeLine.empty()) {
+				DrawShadowTextPos(textFont, scopeLine, Resize(859, height_offset + 195 + i * 66, 1015, height_offset + 211 + i * 66),
+								  Resize(860, height_offset + 196 + i * 66, 1015, height_offset + 211 + i * 66), 0xffffffff, 0xff000000, false, false, &rect);
+			}
 			if(isLoggedIn) {
 				auto invIt = cardInventory.find(ptr->code);
 				int owned = (invIt != cardInventory.end()) ? invIt->second : 0;
-				scopeLine = scopeLine.empty() ? epro::format(L"[x{}]", owned) : epro::format(L"{} [x{}]", scopeLine, owned);
+				auto dkIt = deckCounts.find(ptr->code);
+				int inDeck = (dkIt != deckCounts.end()) ? dkIt->second : 0;
+				int disp = std::max(0, owned - inDeck);
+				auto rLine4 = Resize(859, height_offset + 211 + i * 66, 1015, height_offset + 229 + i * 66);
+				int xCur = rLine4.UpperLeftCorner.X;
+				int yTop = rLine4.UpperLeftCorner.Y;
+				int yBot = rLine4.LowerRightCorner.Y;
+				auto drawSeg = [&](const std::wstring& txt, irr::u32 col) {
+					int w = (int)textFont->getDimension(txt.c_str()).Width;
+					irr::core::recti rp(xCur, yTop, xCur + w + 4, yBot);
+					irr::core::recti rs(xCur + 1, yTop + 1, xCur + w + 5, yBot + 1);
+					DrawShadowTextPos(textFont, txt, rp, rs, col, 0xff000000, false, false, &rect);
+					xCur += w;
+				};
+				drawSeg(epro::format(L"Inv: {}  ", owned), 0xffffffff);
+				drawSeg(epro::format(L"Deck: {}  ", inDeck), 0xffff5555);
+				drawSeg(epro::format(L"Disp: {}", disp), disp > 0 ? 0xff4ade80 : 0xff94a3b8);
 			}
-			DrawShadowTextPos(textFont, scopeLine, Resize(859, height_offset + 208 + i * 66, 955, height_offset + 229 + i * 66),
-							  Resize(860, height_offset + 209 + i * 66, 955, height_offset + 229 + i * 66), 0xffffffff, 0xff000000, false, false, &rect);
 		}
 		if(isLoggedIn) {
 			DrawShadowText(textFont, epro::format(L"Nv.{} | {}*", playerLevel, playerStarShips), Resize(445, 136, 610, 156), Resize(1, 1, 1, 1), 0xffffd700, 0xff000000, false, true);
