@@ -914,14 +914,16 @@ void Game::Initialize() {
 	btnSecond->setOverrideColor(irr::video::SColor(255, 56, 189, 248));
 	if(adventureSelectFont) btnSecond->setOverrideFont(adventureSelectFont);
 	//message (310)
-	wMessage = env->addWindow(Scale(490, 200, 840, 340), false, gDataManager->GetSysString(1216).data());
+	wMessage = env->addWindow(Scale(400, 185, 880, 385), false, gDataManager->GetSysString(1216).data());
 	defaultStrings.emplace_back(wMessage, 1216);
 	wMessage->getCloseButton()->setVisible(false);
 	wMessage->setVisible(false);
-	stMessage = irr::gui::CGUICustomText::addCustomText(L"", false, env, wMessage, -1, Scale(10, 20, 350, 100));
+	stMessage = irr::gui::CGUICustomText::addCustomText(L"", true, env, wMessage, -1, Scale(14, 28, 466, 138), true);
+	stMessage->setBackgroundColor(irr::video::SColor(245, 12, 18, 32));
+	stMessage->setOverrideColor(irr::video::SColor(255, 248, 250, 252));
 	stMessage->setWordWrap(true);
-	stMessage->setTextAlignment(irr::gui::EGUIA_UPPERLEFT, irr::gui::EGUIA_CENTER);
-	btnMsgOK = env->addButton(Scale(130, 105, 220, 130), wMessage, BUTTON_MSG_OK, gDataManager->GetSysString(1211).data());
+	stMessage->setTextAlignment(irr::gui::EGUIA_CENTER, irr::gui::EGUIA_CENTER);
+	btnMsgOK = env->addButton(Scale(180, 148, 300, 184), wMessage, BUTTON_MSG_OK, gDataManager->GetSysString(1211).data());
 	defaultStrings.emplace_back(btnMsgOK, 1211);
 	//auto fade message (310)
 	wACMessage = env->addWindow(Scale(490, 240, 840, 300), false, L"");
@@ -9928,7 +9930,7 @@ void Game::RefreshOrbsSelection() {
 
 void Game::AnnounceRoomWhatsApp() {
 	if(!isLoggedIn || sessionToken.empty()) {
-		PopupMessage(L"WhatsApp", L"Debes iniciar sesi\u00F3n para publicar tu sala.");
+		PopupMessage(L"Debes iniciar sesi\u00F3n para publicar tu sala.", L"WhatsApp");
 		return;
 	}
 	auto extractField = [](const std::wstring& src, const std::wstring& prefix, const std::wstring& fallback) -> std::string {
@@ -9967,11 +9969,11 @@ void Game::AnnounceRoomWhatsApp() {
 	auto resp = CallSessionApi("/api/duel/announce-whatsapp", sessionToken, body.dump());
 	if(resp.contains("success") && resp["success"].is_boolean() && resp["success"].get<bool>()) {
 		if(btnHostPrepWaPublish) btnHostPrepWaPublish->setText(L"Publicado \u2713");
-		PopupMessage(L"WhatsApp", L"\u00A1Sala publicada en el grupo de WhatsApp!");
+		PopupMessage(L"\u00A1Sala publicada en el grupo de WhatsApp!", L"WhatsApp");
 	} else {
 		if(btnHostPrepWaPublish) btnHostPrepWaPublish->setEnabled(true);
 		std::wstring err = BufferIO::DecodeUTF8(SafeJsonStr(resp, "error", "No se pudo publicar la sala en WhatsApp."));
-		PopupMessage(L"WhatsApp", err);
+		PopupMessage(err, L"WhatsApp");
 	}
 }
 
@@ -13574,7 +13576,7 @@ void Game::SetPhaseButtons(bool visibility) {
 }
 void Game::SetMessageWindow() {
 	if(is_building || dInfo.isInDuel) {
-		wMessage->setRelativePosition(ResizeWin(490, 200, 840, 340));
+		wMessage->setRelativePosition(ResizeWin(400, 185, 880, 385));
 		wACMessage->setRelativePosition(ResizeWin(490, 240, 840, 300));
 	} else {
 		SetCentered(wMessage);
