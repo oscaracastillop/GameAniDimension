@@ -4343,7 +4343,7 @@ void Game::SubmitLogin() {
 		nlohmann::json bodyJson = {
 			{ "login", loginStr },
 			{ "password", passStr },
-			{ "plataforma", plataforma }, { "clientVersion", "1.0.5" }
+			{ "plataforma", plataforma }, { "clientVersion", "1.0.6" }
 		};
 		std::string payload = bodyJson.dump();
 		std::vector<std::string> endpoints;
@@ -9950,7 +9950,9 @@ void Game::AnnounceRoomWhatsApp() {
 	std::wstring r2 = stHostPrepRule2 ? stHostPrepRule2->getText() : L"";
 	std::string banlist = extractField(r1, L"Lista de Prohibidas:", L"2026.10 TCG");
 	std::string permitidas = extractField(r1, L"Cartas Permitidas:", L"OCG/TCG");
-	std::string modo = extractField(r1, L"Modo de Duelo:", epro::format(L"{} vs {}", dInfo.team1, dInfo.team2));
+	std::string teamFmt = BufferIO::EncodeUTF8(epro::format(L"{} vs {}", (int)dInfo.team1, (int)dInfo.team2));
+	std::string matchFmt = extractField(r1, L"Modo de Duelo:", L"Mejor de 1");
+	std::string modo = teamFmt + " \u2022 " + matchFmt;
 	std::string tiempo = extractField(r1, L"Tiempo L\u00EDmite:", epro::format(L"{}s", dInfo.time_limit));
 	std::string lp = extractField(r2, L"Puntos de Vida Iniciales:", L"8000");
 	std::string tipo = currentRoomIsRanked ? "Ranked (Con EXP/SS)" : "Amistoso (Sin premios)";
