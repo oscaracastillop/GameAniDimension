@@ -2045,6 +2045,8 @@ void Game::PopulateGameHostWindows() {
 	defaultStrings.emplace_back(btnHostPrepOB, 1252);
 	btnHostPrepWindBot = env->addButton(Scale(804, 552, 913, 582), wHostPrepare, BUTTON_HP_AI_TOGGLE, gDataManager->GetSysString(2050).data());
 	defaultStrings.emplace_back(btnHostPrepWindBot, 2050);
+	btnHostPrepWaPublish = env->addButton(Scale(15, 552, 195, 582), wHostPrepare, BUTTON_HP_WA_PUBLISH, L"Publicar en WhatsApp");
+	btnHostPrepWaPublish->setVisible(false);
 }
 
 void Game::PopulateAIBotWindow() {
@@ -4341,7 +4343,7 @@ void Game::SubmitLogin() {
 		nlohmann::json bodyJson = {
 			{ "login", loginStr },
 			{ "password", passStr },
-			{ "plataforma", plataforma }, { "clientVersion", "1.0.4" }
+			{ "plataforma", plataforma }, { "clientVersion", "1.0.5" }
 		};
 		std::string payload = bodyJson.dump();
 		std::vector<std::string> endpoints;
@@ -9926,6 +9928,53 @@ void Game::RefreshOrbsSelection() {
 	if(stOrbsSelInfo) {
 		stOrbsSelInfo->setText(epro::format(L"Atributo: {} ({} disp.)\nRareza: {} | Costo: {} Orbes",
 			attrNames[selectedOrbAttr], orbCounts[selectedOrbAttr], rarNames[selectedOrbRar], rarCosts[selectedOrbRar]).c_str());
+	}
+}
+
+void Game::AnnounceRoomWhatsApp() {
+	if(!isLoggedIn || sessionToken.empty()) {
+		PopupMessage(L"WhatsApp", L"Debes iniciar sesi\u00F3n para publicar tu sala.");
+		return;
+	}
+	auto extractField = [](const std::wstring& src, const std::wstring& prefix, const std::wstring& fallback) -> std::string {
+		auto pos = src.find(prefix);
+		if(pos == std::wstring::npos) return BufferIO::EncodeUTF8(fallback);
+		pos += prefix.size();
+		auto endPos = src.find(L'\n', pos);
+		std::wstring val = (endPos == std::wstring::npos) ? src.substr(pos) : src.substr(pos, endPos - pos);
+		while(!val.empty() && (val.front() == L' ' || val.front() == L'\r')) val.erase(val.begin());
+		while(!val.empty() && (val.back() == L' ' || val.back() == L'\r')) val.pop_back();
+		return BufferIO::EncodeUTF8(val.empty() ? fallback : val);
+	};
+	std::wstring r1 = stHostPrepRule ? stHostPrepRule->getText() : L"";
+	std::wstring r2 = stHostPrepRule2 ? stHostPrepRule2->getText() : L"";
+	std::string banlist = extractField(r1, L"Lista de Prohibidas:", L"2026.10 TCG");
+	std::string permitidas = extractField(r1, L"Cartas Permitidas:", L"OCG/TCG");
+	std::string modo = extractField(r1, L"Modo de Duelo:", epro::format(L"{} vs {}", dInfo.team1, dInfo.team2));
+	std::string tiempo = extractField(r1, L"Tiempo L\u00EDmite:", epro::format(L"{}s", dInfo.time_limit[0]));
+	std::string lp = extractField(r2, L"Puntos de Vida Iniciales:", L"8000");
+	std::string tipo = currentRoomIsRanked ? "Ranked (Con EXP/SS)" : "Amistoso (Sin premios)";
+	bool tienePass = (ebServerPass && !std::wstring(ebServerPass->getText()).empty());
+	nlohmann::json body = {
+		{"tipo", tipo},
+		{"modo", modo},
+		{"banlist", banlist},
+		{"permitidas", permitidas},
+		{"tiempo", tiempo},
+		{"lp", lp},
+		{"nivelMin", currentRoomMinLv},
+		{"nivelMax", currentRoomMaxLv},
+		{"tienePass", tienePass}
+	};
+	if(btnHostPrepWaPublish) btnHostPrepWaPublish->setEnabled(false);
+	auto resp = CallSessionApi("/api/duel/announce-whatsapp", sessionToken, body.dump());
+	if(resp.contains("success") && resp["success"].is_boolean() && resp["success"].get<bool>()) {
+		if(btnHostPrepWaPublish) btnHostPrepWaPublish->setText(L"Publicado \u2713");
+		PopupMessage(L"WhatsApp", L"\u00A1Sala publicada en el grupo de WhatsApp!");
+	} else {
+		if(btnHostPrepWaPublish) btnHostPrepWaPublish->setEnabled(true);
+		std::wstring err = BufferIO::DecodeUTF8(SafeJsonStr(resp, "error", "No se pudo publicar la sala en WhatsApp."));
+		PopupMessage(L"WhatsApp", err);
 	}
 }
 

@@ -1372,6 +1372,10 @@ bool MenuHandler::OnEvent(const irr::SEvent& event) {
 				}
 				break;
 			}
+			case BUTTON_HP_WA_PUBLISH: {
+				mainGame->AnnounceRoomWhatsApp();
+				break;
+			}
 			case BUTTON_BOT_ADD: {
 				try {
 					int port = std::stoi(gGameConfig->serverport);

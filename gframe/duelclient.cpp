@@ -930,6 +930,11 @@ void DuelClient::HandleSTOCPacketLanAsync(const std::vector<uint8_t>& data) {
 		mainGame->btnHostPrepDuelist->setRelativePosition(mainGame->Scale<irr::s32>(568, 552, 678, 582));
 		mainGame->btnHostPrepOB->setRelativePosition(mainGame->Scale<irr::s32>(686, 552, 796, 582));
 		mainGame->btnHostPrepWindBot->setRelativePosition(mainGame->Scale<irr::s32>(804, 552, 913, 582));
+		if(mainGame->btnHostPrepWaPublish) {
+			mainGame->btnHostPrepWaPublish->setRelativePosition(mainGame->Scale<irr::s32>(15, 552, 195, 582));
+			mainGame->btnHostPrepWaPublish->setText(L"Publicar en WhatsApp");
+			mainGame->btnHostPrepWaPublish->setEnabled(true);
+		}
 		mainGame->gBot.window->setRelativePosition(irr::core::vector2di(mainGame->wHostPrepare->getAbsolutePosition().LowerRightCorner.X, mainGame->wHostPrepare->getAbsolutePosition().UpperLeftCorner.Y));
 		mainGame->playerCardCache.clear();
 		for(int i = 0; i < 6; i++) {
@@ -1166,6 +1171,8 @@ void DuelClient::HandleSTOCPacketLanAsync(const std::vector<uint8_t>& data) {
 				mainGame->btnHostPrepNotReady->setVisible(false);
 			}
 			mainGame->btnHostPrepWindBot->setVisible(is_host && !mainGame->isHostingOnline);
+			if(mainGame->btnHostPrepWaPublish)
+				mainGame->btnHostPrepWaPublish->setVisible(mainGame->isLoggedIn && is_host && !mainGame->isAdventureMode);
 			mainGame->btnHostPrepStart->setVisible(is_host);
 			mainGame->btnHostPrepStart->setEnabled(is_host && CheckReady());
 		}
