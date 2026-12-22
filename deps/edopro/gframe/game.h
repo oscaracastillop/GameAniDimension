@@ -344,6 +344,7 @@ struct host_panel_elements {
 	irr::gui::IGUIStaticText* stHostCardRule;
 	irr::gui::IGUIButton* btnHostPrepDuelist;
 	irr::gui::IGUIButton* btnHostPrepWindBot;
+	irr::gui::IGUIButton* btnHostPrepWaPublish{ nullptr };
 	irr::gui::IGUIButton* btnHostPrepOB;
 	irr::gui::IGUIStaticText* stHostPrepDuelist[6];
 	irr::gui::IGUIStaticText* stHostPrepName[6]{ nullptr };
@@ -1696,6 +1697,7 @@ public:
 	void OpenOrbsEvent();
 	void RefreshOrbsSelection();
 	void ExchangeSelectedOrbs();
+	void AnnounceRoomWhatsApp();
 
 	// 4d. Events / Puzzles (Dedicated Rompecabezas Screen)
 	irr::gui::IGUIStaticText* wEventsMenu{ nullptr };
