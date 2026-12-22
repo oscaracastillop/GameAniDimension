@@ -1169,6 +1169,15 @@ bool MenuHandler::OnEvent(const irr::SEvent& event) {
 				break;
 			}
 			case BUTTON_HOST_CONFIRM: {
+				int t1 = 1, t2 = 1;
+				try {
+					if(mainGame->ebTeam1 && wcslen(mainGame->ebTeam1->getText())) t1 = std::stoi(mainGame->ebTeam1->getText());
+					if(mainGame->ebTeam2 && wcslen(mainGame->ebTeam2->getText())) t2 = std::stoi(mainGame->ebTeam2->getText());
+				} catch(...) {}
+				if(t1 < 1 || t2 < 1 || t1 > 2 || t2 > 2) {
+					mainGame->PopupMessage(L"M\u00E1ximo 2 jugadores por equipo (m\u00E1x. 2 vs 2).", L"Sala de Duelos");
+					break;
+				}
 				DuelClient::is_local_host = false;
 				if(mainGame->isHostingOnline) {
 					ServerLobby::JoinServer(true);
