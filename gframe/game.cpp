@@ -9951,7 +9951,7 @@ void Game::AnnounceRoomWhatsApp() {
 	std::string banlist = extractField(r1, L"Lista de Prohibidas:", L"2026.10 TCG");
 	std::string permitidas = extractField(r1, L"Cartas Permitidas:", L"OCG/TCG");
 	std::string modo = extractField(r1, L"Modo de Duelo:", epro::format(L"{} vs {}", dInfo.team1, dInfo.team2));
-	std::string tiempo = extractField(r1, L"Tiempo L\u00EDmite:", epro::format(L"{}s", dInfo.time_limit[0]));
+	std::string tiempo = extractField(r1, L"Tiempo L\u00EDmite:", epro::format(L"{}s", dInfo.time_limit));
 	std::string lp = extractField(r2, L"Puntos de Vida Iniciales:", L"8000");
 	std::string tipo = currentRoomIsRanked ? "Ranked (Con EXP/SS)" : "Amistoso (Sin premios)";
 	bool tienePass = (ebServerPass && !std::wstring(ebServerPass->getText()).empty());
