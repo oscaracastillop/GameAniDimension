@@ -325,8 +325,11 @@ void ServerLobby::JoinServer(bool host) {
 			mainGame->dInfo.secret.pass = text;
 		} else
 			mainGame->dInfo.secret.pass.clear();
-		if(!DuelClient::StartClient(serverinfo.address, serverinfo.port, room->id, false))
+		if(!DuelClient::StartClient(serverinfo.address, serverinfo.port, room->id, false)) {
+			mainGame->ShowElement(mainGame->wRoomListPlaceholder);
 			return;
+		}
+		mainGame->HideElement(mainGame->wRoomListPlaceholder);
 	}
 }
 
