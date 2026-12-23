@@ -274,21 +274,20 @@ void ServerLobby::RefreshRooms() {
 bool ServerLobby::HasRefreshedRooms() {
 	return has_refreshed;
 }
-void ServerLobby::JoinServer(bool host) {
+bool ServerLobby::JoinServer(bool host) {
 	mainGame->ebNickName->setText(mainGame->ebNickNameOnline->getText());
 	auto selected = mainGame->serverChoice->getSelected();
-	if (selected < 0) return;
+	if (selected < 0) return false;
 	const auto& serverinfo = serversVector[selected].Resolved();
 	if(serverinfo.address.family == epro::Address::UNK)
-		return;
+		return false;
 	if(host) {
-		if(!DuelClient::StartClient(serverinfo.address, serverinfo.port))
-			return;
+		return DuelClient::StartClient(serverinfo.address, serverinfo.port);
 	} else {
 		//client
 		auto room = static_cast<RoomInfo*>(mainGame->roomListTable->getCellData(mainGame->roomListTable->getSelected(), 1));
 		if(!room)
-			return;
+			return false;
 		// Parsear [RANKED|Nv.X-Y] o [AMISTOSO|Nv.X-Y] de room->description
 		bool isRanked = true;
 		int minLv = 1, maxLv = 300;
@@ -308,7 +307,7 @@ void ServerLobby::JoinServer(bool host) {
 		}
 		if(mainGame->isLoggedIn && (mainGame->playerLevel < minLv || mainGame->playerLevel > maxLv)) {
 			mainGame->PopupMessage(epro::format(L"Esta sala requiere Nivel entre {} y {} (tu nivel actual: {}).", minLv, maxLv, mainGame->playerLevel));
-			return;
+			return false;
 		}
 		mainGame->currentRoomIsRanked = isRanked;
 		mainGame->currentRoomMinLv = minLv;
@@ -316,20 +315,16 @@ void ServerLobby::JoinServer(bool host) {
 		if(room->locked) {
 			if(!mainGame->wRoomPassword->isVisible()) {
 				mainGame->wRoomPassword->setVisible(true);
-				return;
+				return false;
 			}
 			auto text = mainGame->ebRPName->getText();
 			if(*text == L'\0')
-				return;
+				return false;
 			mainGame->wRoomPassword->setVisible(false);
 			mainGame->dInfo.secret.pass = text;
 		} else
 			mainGame->dInfo.secret.pass.clear();
-		if(!DuelClient::StartClient(serverinfo.address, serverinfo.port, room->id, false)) {
-			mainGame->ShowElement(mainGame->wRoomListPlaceholder);
-			return;
-		}
-		mainGame->HideElement(mainGame->wRoomListPlaceholder);
+		return DuelClient::StartClient(serverinfo.address, serverinfo.port, room->id, false);
 	}
 }
 
