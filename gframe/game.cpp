@@ -5802,7 +5802,7 @@ void Game::PopulateEconomyScreens() {
 		btnPackPoolNext->setOverrideFont(loginCardDescFont);
 	}
 
-	wPackRevealOverlay = makePanel(wStorePacks);
+	wPackRevealOverlay = makePanel(nullptr);
 	wPackRevealOverlay->setBackgroundColor(irr::video::SColor(255, 10, 16, 32));
 	wPackRevealOverlay->setVisible(false);
 	stPackRevealTitle = env->addStaticText(L"\u00A1SOBRE ABIERTO!", irr::core::recti(0, 0, 10, 10), false, true, wPackRevealOverlay);
@@ -7425,23 +7425,23 @@ void Game::ResizeEconomyScreens() {
 			if(stPackPoolPage) stPackPoolPage->setRelativePosition(irr::core::recti(ow / 2 - Scale(55), barY, ow / 2 + Scale(55), oh - Scale(8)));
 			if(btnPackPoolNext) btnPackPoolNext->setRelativePosition(irr::core::recti(ow / 2 + Scale(60), barY, ow / 2 + Scale(170), oh - Scale(8)));
 		}
-		if(wPackRevealOverlay) {
-			irr::s32 rw = std::min<irr::s32>(Scale(680), W - 2 * pad);
-			irr::s32 rh = std::min<irr::s32>(Scale(430), H - navH - Scale(30));
-			wPackRevealOverlay->setRelativePosition(irr::core::recti((W - rw) / 2, navH + (H - navH - rh) / 2, (W + rw) / 2, navH + (H - navH + rh) / 2));
-			if(stPackRevealTitle) stPackRevealTitle->setRelativePosition(irr::core::recti(Scale(16), Scale(12), rw - Scale(16), Scale(44)));
-			irr::s32 cGap = Scale(18);
-			irr::s32 colW = (rw - Scale(48) - 2 * cGap) / 3;
-			irr::s32 aH = std::max<irr::s32>(Scale(140), rh - Scale(165));
-			irr::s32 aW = (aH * 177) / 254;
-			if(aW > colW) { aW = colW; aH = (aW * 254) / 177; }
-			for(int i = 0; i < 3; ++i) {
-				irr::s32 cx = Scale(24) + i * (colW + cGap);
-				if(imgPackRevealArts[i]) imgPackRevealArts[i]->setRelativePosition(irr::core::recti(cx + (colW - aW) / 2, Scale(52), cx + (colW + aW) / 2, Scale(52) + aH));
-				if(stPackRevealNames[i]) stPackRevealNames[i]->setRelativePosition(irr::core::recti(cx, Scale(58) + aH, cx + colW, rh - Scale(54)));
-			}
-			if(btnPackRevealAccept) btnPackRevealAccept->setRelativePosition(irr::core::recti((rw - Scale(180)) / 2, rh - Scale(46), (rw + Scale(180)) / 2, rh - Scale(10)));
+	}
+	if(wPackRevealOverlay) {
+		irr::s32 rw = std::min<irr::s32>(Scale(680), W - 2 * pad);
+		irr::s32 rh = std::min<irr::s32>(Scale(430), H - navH - Scale(30));
+		wPackRevealOverlay->setRelativePosition(irr::core::recti((W - rw) / 2, navH + (H - navH - rh) / 2, (W + rw) / 2, navH + (H - navH + rh) / 2));
+		if(stPackRevealTitle) stPackRevealTitle->setRelativePosition(irr::core::recti(Scale(16), Scale(12), rw - Scale(16), Scale(44)));
+		irr::s32 cGap = Scale(18);
+		irr::s32 colW = (rw - Scale(48) - 2 * cGap) / 3;
+		irr::s32 aH = std::max<irr::s32>(Scale(140), rh - Scale(165));
+		irr::s32 aW = (aH * 177) / 254;
+		if(aW > colW) { aW = colW; aH = (aW * 254) / 177; }
+		for(int i = 0; i < 3; ++i) {
+			irr::s32 cx = Scale(24) + i * (colW + cGap);
+			if(imgPackRevealArts[i]) imgPackRevealArts[i]->setRelativePosition(irr::core::recti(cx + (colW - aW) / 2, Scale(52), cx + (colW + aW) / 2, Scale(52) + aH));
+			if(stPackRevealNames[i]) stPackRevealNames[i]->setRelativePosition(irr::core::recti(cx, Scale(58) + aH, cx + colW, rh - Scale(54)));
 		}
+		if(btnPackRevealAccept) btnPackRevealAccept->setRelativePosition(irr::core::recti((rw - Scale(180)) / 2, rh - Scale(46), (rw + Scale(180)) / 2, rh - Scale(10)));
 	}
 
 	// 4. Player Profile Hub (4x2 neon cards)
@@ -9375,7 +9375,7 @@ void Game::ExecuteConfirmedPurchase() {
 			ResizeEconomyScreens();
 			if(wPackRevealOverlay) {
 				wPackRevealOverlay->setVisible(true);
-				if(wStorePacks) wStorePacks->bringToFront(wPackRevealOverlay);
+				if(env && env->getRootGUIElement()) env->getRootGUIElement()->bringToFront(wPackRevealOverlay);
 			}
 			return;
 		}
@@ -10706,7 +10706,46 @@ void Game::ResolveMailboxRow(int r, bool claim) {
 		if(resp.contains("success") && resp["success"].is_boolean() && resp["success"].get<bool>()) {
 			std::wstring msg = BufferIO::DecodeUTF8(SafeJsonStr(resp, "mensaje", "Procesado."));
 			OpenMailbox(mailboxReturnTarget);
-			PopupMessage(msg);
+			if(claim && resp.contains("cartas") && resp["cartas"].is_array() && !resp["cartas"].empty()) {
+				FetchUserInventoryAndDecks();
+				for(int i = 0; i < 3; ++i) {
+					packRevealPendingArt[i] = 0;
+					if(imgPackRevealArts[i]) imgPackRevealArts[i]->setVisible(false);
+					if(stPackRevealNames[i]) stPackRevealNames[i]->setVisible(false);
+				}
+				std::string sn = SafeJsonStr(resp, "sobreNombre", "");
+				size_t totalCartas = resp["cartas"].size();
+				if(stPackRevealTitle) {
+					if(!sn.empty())
+						stPackRevealTitle->setText(epro::format(L"\u00A1SOBRE ABIERTO! \u2014 {} ({} cartas)", BufferIO::DecodeUTF8(sn), (int)totalCartas).c_str());
+					else
+						stPackRevealTitle->setText(L"\u00A1CARTA OBTENIDA!");
+				}
+				int idx = 0;
+				for(const auto& pc : resp["cartas"]) {
+					if(idx >= 3) break;
+					uint32_t code = (uint32_t)SafeJsonInt(pc, "passcode", 0);
+					packRevealPendingArt[idx] = code;
+					if(imgPackRevealArts[idx]) {
+						imgPackRevealArts[idx]->setImage(code > 0 ? imageManager.GetTextureCard(code, ART, false, true) : imageManager.tCover[0]);
+						imgPackRevealArts[idx]->setVisible(true);
+					}
+					if(stPackRevealNames[idx]) {
+						stPackRevealNames[idx]->setText(epro::format(L"{}\n[{}]",
+							BufferIO::DecodeUTF8(SafeJsonStr(pc, "nombre", "")),
+							BufferIO::DecodeUTF8(SafeJsonStr(pc, "rareza", ""))).c_str());
+						stPackRevealNames[idx]->setVisible(true);
+					}
+					idx++;
+				}
+				ResizeEconomyScreens();
+				if(wPackRevealOverlay) {
+					wPackRevealOverlay->setVisible(true);
+					if(env && env->getRootGUIElement()) env->getRootGUIElement()->bringToFront(wPackRevealOverlay);
+				}
+			} else {
+				PopupMessage(msg);
+			}
 		} else {
 			PopupMessage(BufferIO::DecodeUTF8(SafeJsonStr(resp, "error", "No se pudo procesar el elemento.")));
 		}
@@ -11413,7 +11452,7 @@ bool Game::MainLoop() {
 				}
 			}
 		}
-		if(wStorePacks && wStorePacks->isVisible() && wPackRevealOverlay && wPackRevealOverlay->isVisible()) {
+		if(wPackRevealOverlay && wPackRevealOverlay->isVisible()) {
 			for(int i = 0; i < 3; ++i) {
 				if(packRevealPendingArt[i] > 0 && imgPackRevealArts[i]) {
 					auto cTex = imageManager.GetTextureCard(packRevealPendingArt[i], ART, false, true);
