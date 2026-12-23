@@ -57,7 +57,7 @@ public:
 	static bool HasRefreshedRooms();
 	static void GetRoomsThread();
 	static void FillOnlineRooms();
-	static void JoinServer(bool host);
+	static bool JoinServer(bool host);
 	static std::atomic_bool is_refreshing;
 	static std::atomic_bool has_refreshed;
 };
