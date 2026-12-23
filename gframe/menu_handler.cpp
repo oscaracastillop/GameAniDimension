@@ -168,7 +168,6 @@ bool MenuHandler::OnEvent(const irr::SEvent& event) {
 					break;
 				}
 				if(mainGame->roomListTable->getSelected() >= 0) {
-					mainGame->HideElement(mainGame->wRoomListPlaceholder);
 					ServerLobby::JoinServer(false);
 				}
 				break;
@@ -2053,7 +2052,6 @@ bool MenuHandler::OnEvent(const irr::SEvent& event) {
 					break;
 				}
 				if(mainGame->roomListTable->getSelected() >= 0) {
-					mainGame->HideElement(mainGame->wRoomListPlaceholder);
 					ServerLobby::JoinServer(false);
 				}
 				break;
