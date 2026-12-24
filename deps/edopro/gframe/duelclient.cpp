@@ -1909,7 +1909,7 @@ int DuelClient::ClientAnalyze(const uint8_t* msg, uint32_t len) {
 				mainGame->dInfo.vic_string = gDataManager->GetVictoryString(type).data();
 		}
 		mainGame->showcard = 101;
-		if((player == 0 || player == 1) && mainGame->isLoggedIn) {
+		if((player == 0 || player == 1) && mainGame->isLoggedIn && mainGame->dInfo.player_type < 7 && !mainGame->dInfo.isReplay) {
 			bool isAdv = mainGame->isAdventureMode;
 			int npcId = 0;
 			if(isAdv && mainGame->selectedAdventureBot >= 0 && mainGame->selectedAdventureBot < (int)mainGame->adventureNpcList.size())
@@ -1981,7 +1981,7 @@ int DuelClient::ClientAnalyze(const uint8_t* msg, uint32_t len) {
 		mainGame->dField.Initial(mainGame->LocalPlayer(1), deckc, extrac);
 		mainGame->dInfo.turn = 0;
 		mainGame->dInfo.is_shuffling = false;
-		if(mainGame->isLoggedIn && !mainGame->dInfo.isCatchingUp) {
+		if(mainGame->isLoggedIn && !mainGame->dInfo.isCatchingUp && mainGame->dInfo.player_type < 7 && !mainGame->dInfo.isReplay) {
 			bool isAdv = mainGame->isAdventureMode;
 			int npcId = 0;
 			if(isAdv && mainGame->selectedAdventureBot >= 0 && mainGame->selectedAdventureBot < (int)mainGame->adventureNpcList.size())

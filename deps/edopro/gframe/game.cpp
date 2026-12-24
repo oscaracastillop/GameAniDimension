@@ -4834,7 +4834,7 @@ bool Game::ValidateNpcChallengeOnServer(int npcId, bool isLeyenda, std::wstring&
 }
 
 void Game::StartDuelSessionOnServer(bool isAdventure, int npcId, const std::string& opponentName) {
-	if(!isLoggedIn || sessionToken.empty()) return;
+	if(!isLoggedIn || sessionToken.empty() || dInfo.player_type >= 7 || dInfo.isReplay) return;
 	nlohmann::json body;
 	bool isLeyenda = isAdventure && cbAdventureDifficulty && cbAdventureDifficulty->getSelected() == 1;
 	body["modalidad"] = isAdventure ? (isLeyenda ? "NPC_LEYENDA" : "NPC_NORMAL") : "ONLINE";
@@ -4849,7 +4849,7 @@ void Game::StartDuelSessionOnServer(bool isAdventure, int npcId, const std::stri
 }
 
 void Game::NotifyDuelResultToServer(bool isAdventure, int npcId, const std::string& opponentName, bool isWin, int turnos, const std::string& tipoFin) {
-	if(!isLoggedIn || sessionToken.empty()) return;
+	if(!isLoggedIn || sessionToken.empty() || dInfo.player_type >= 7 || dInfo.isReplay) return;
 	long long sid = 0;
 	{
 		std::lock_guard<epro::mutex> lk(inventoryMutex);
