@@ -5496,7 +5496,7 @@ void Game::PopulateEconomyScreens() {
 	{
 		const char* donImgs[5] = { "textures/shop1.png", "textures/shop2.png", "textures/shop3.png", "textures/shop4.png", "textures/shop5.png" };
 		const wchar_t* donNames[5] = { L"Fragmento Dimensional", L"Cofre Dimensional", L"Orbe Legendario", L"Arqueta Imperial", L"B\u00F3veda del Fara\u00F3n" };
-		const wchar_t* donAmts[5] = { L"100 CD", L"210 CD (+10 regalo)", L"550 CD (+50 regalo)", L"1,150 CD (+150 regalo)", L"2,400 CD (+400 regalo)" };
+		const wchar_t* donAmts[5] = { L"100 CD", L"210 CD", L"550 CD", L"1,150 CD", L"2,400 CD" };
 		const wchar_t* donDescs[5] = {
 			L"Ideal para iniciar: alcanza para 2 Avatares (50 CD c/u) o potenciadores.",
 			L"Excelente impulso: compra tu Avatar favorito y sube hasta +120% EXP o SS.",
