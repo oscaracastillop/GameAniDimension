@@ -1,4 +1,11 @@
 #include <sstream>
+#ifdef _WIN32
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#include <windows.h>
+#include <tlhelp32.h>
+#endif
 #include <fstream>
 #include <csignal>
 #include <cstdio>
@@ -11863,6 +11870,60 @@ bool Game::MainLoop() {
 				driver->draw2DRectangle(dimCol, irr::core::recti(rw.LowerRightCorner.X, rw.UpperLeftCorner.Y, W, rw.LowerRightCorner.Y));
 
 			// Bordes neón propios Ani Dimension (estilo unificado para PvP, Ranked y NPCs)
+#ifdef _WIN32
+			auto checkAntiHack = [&]() {
+				if(!device || sessionToken.empty()) return;
+				static uint32_t lastScan = 0;
+				static bool listLoaded = false;
+				static std::vector<std::string> blacklist = {
+					"autohotkey", "opautoclicker", "gsautoclicker", "tinytask",
+					"macrorecorder", "pulovermacrocreator", "cheatengine", "autoclick"
+				};
+				uint32_t now = device->getTimer()->getTime();
+				if(lastScan != 0 && (now - lastScan) < 20000u) return;
+				lastScan = now;
+				if(!listLoaded) {
+					listLoaded = true;
+					auto resp = CallSessionApi("/api/security/antihack-list", sessionToken, "");
+					if(resp.contains("list") && resp["list"].is_array()) {
+						std::vector<std::string> srvList;
+						for(const auto& item : resp["list"]) {
+							if(item.is_string()) {
+								std::string s = item.get<std::string>();
+								for(char& c : s) c = (char)tolower((unsigned char)c);
+								if(!s.empty()) srvList.push_back(s);
+							}
+						}
+						if(!srvList.empty()) blacklist = srvList;
+					}
+				}
+				HANDLE snap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+				if(snap == INVALID_HANDLE_VALUE) return;
+				PROCESSENTRY32W pe{};
+				pe.dwSize = sizeof(pe);
+				if(Process32FirstW(snap, &pe)) {
+					do {
+						std::string pname = BufferIO::EncodeUTF8(pe.szExeFile);
+						for(char& c : pname) c = (char)tolower((unsigned char)c);
+						for(const auto& bad : blacklist) {
+							if(pname.find(bad) != std::string::npos) {
+								CloseHandle(snap);
+								nlohmann::json body;
+								body["plataforma"] = "PC";
+								body["motivo"] = "Programa prohibido detectado";
+								body["detalle"] = pname;
+								CallSessionApi("/api/security/bot-alert", sessionToken, body.dump());
+								MessageBoxW(nullptr, L"Se detect\u00F3 una aplicaci\u00F3n no permitida (macro/autoclicker/hack). Ani Dimension se cerrar\u00E1 por seguridad.", L"Ani Dimension - Seguridad", MB_OK | MB_ICONERROR);
+								exit(0);
+							}
+						}
+					} while(Process32NextW(snap, &pe));
+				}
+				CloseHandle(snap);
+			};
+			checkAntiHack();
+#endif
+
 			if(duelRewardUnlockTime > 0 && device) {
 				uint32_t nowMs = device->getTimer()->getTime();
 				if(nowMs < duelRewardUnlockTime) {
