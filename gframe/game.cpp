@@ -8687,7 +8687,10 @@ void Game::ShowDuelRewardWindow() {
 		wDuelReward->bringToFront(btnDuelRewardRematch);
 	}
 	if(btnDuelRewardAccept) {
-		btnDuelRewardAccept->setEnabled(true);
+		duelRewardUnlockTime = device ? (device->getTimer()->getTime() + (6u + (uint32_t)(rand() % 5)) * 1000u) : 0;
+		btnDuelRewardAccept->setEnabled(duelRewardUnlockTime == 0);
+		if(btnDuelRewardRematch && isAdventureMode)
+			btnDuelRewardRematch->setEnabled(duelRewardUnlockTime == 0);
 		btnDuelRewardAccept->setVisible(true);
 		wDuelReward->bringToFront(btnDuelRewardAccept);
 	}
@@ -11860,6 +11863,30 @@ bool Game::MainLoop() {
 				driver->draw2DRectangle(dimCol, irr::core::recti(rw.LowerRightCorner.X, rw.UpperLeftCorner.Y, W, rw.LowerRightCorner.Y));
 
 			// Bordes neón propios Ani Dimension (estilo unificado para PvP, Ranked y NPCs)
+			if(duelRewardUnlockTime > 0 && device) {
+				uint32_t nowMs = device->getTimer()->getTime();
+				if(nowMs < duelRewardUnlockTime) {
+					uint32_t rem = (duelRewardUnlockTime - nowMs + 999u) / 1000u;
+					if(btnDuelRewardAccept) {
+						btnDuelRewardAccept->setEnabled(false);
+						btnDuelRewardAccept->setText(epro::format(L"Aceptar ({}s)", rem).c_str());
+					}
+					if(btnDuelRewardRematch && btnDuelRewardRematch->isVisible()) {
+						btnDuelRewardRematch->setEnabled(false);
+						btnDuelRewardRematch->setText(epro::format(L"Revancha ({}s)", rem).c_str());
+					}
+				} else {
+					duelRewardUnlockTime = 0;
+					if(btnDuelRewardAccept) {
+						btnDuelRewardAccept->setEnabled(true);
+						btnDuelRewardAccept->setText(L"Aceptar");
+					}
+					if(btnDuelRewardRematch && btnDuelRewardRematch->isVisible()) {
+						btnDuelRewardRematch->setEnabled(true);
+						btnDuelRewardRematch->setText(L"Revancha");
+					}
+				}
+			}
 			drawNeon(wDuelReward, irr::video::SColor(240, 56, 189, 248));
 			drawNeon(stDuelRewardHeader, irr::video::SColor(240, 251, 191, 36));
 			drawNeon(stDuelRewardTable, irr::video::SColor(200, 56, 189, 248));
