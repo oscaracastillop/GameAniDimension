@@ -5436,7 +5436,7 @@ void Game::PopulateEconomyScreens() {
 	{
 		const char* donImgs[5] = { "textures/shop1.png", "textures/shop2.png", "textures/shop3.png", "textures/shop4.png", "textures/shop5.png" };
 		const wchar_t* donNames[5] = { L"Fragmento Dimensional", L"Cofre Dimensional", L"Orbe Legendario", L"Arqueta Imperial", L"B\u00F3veda del Fara\u00F3n" };
-		const wchar_t* donAmts[5] = { L"100 CD", L"210 CD (+10 regalo)", L"550 CD (+50 regalo)", L"1,150 CD (+150 regalo)", L"2,400 CD (+400 regalo)" };
+		const wchar_t* donAmts[5] = { L"100 CD", L"210 CD", L"550 CD", L"1,150 CD", L"2,400 CD" };
 		const wchar_t* donDescs[5] = { L"", L"", L"", L"", L"" };
 		const wchar_t* donPrices[5] = { L"$4.99 USD", L"$9.99 USD", L"$24.99 USD", L"$49.99 USD", L"$99.99 USD" };
 		bool oldMip = driver->getTextureCreationFlag(irr::video::ETCF_CREATE_MIP_MAPS);
@@ -5448,22 +5448,25 @@ void Game::PopulateEconomyScreens() {
 			imgDonIcons[di]->setUseAlphaChannel(true);
 			if(auto dt = driver->getTexture(donImgs[di])) imgDonIcons[di]->setImage(dt);
 			stDonTitles[di] = env->addStaticText(donNames[di], irr::core::recti(0, 0, 10, 10), false, false, wDonCards[di]);
+			stDonTitles[di]->setTextAlignment(irr::gui::EGUIA_CENTER, irr::gui::EGUIA_CENTER);
 			stDonTitles[di]->setOverrideColor(irr::video::SColor(255, 248, 250, 252));
 			if(loginCardTitleFont) stDonTitles[di]->setOverrideFont(loginCardTitleFont);
 			else if(loginUiFont) stDonTitles[di]->setOverrideFont(loginUiFont);
 			stDonAmounts[di] = env->addStaticText(donAmts[di], irr::core::recti(0, 0, 10, 10), false, false, wDonCards[di]);
+			stDonAmounts[di]->setTextAlignment(irr::gui::EGUIA_CENTER, irr::gui::EGUIA_CENTER);
 			stDonAmounts[di]->setOverrideColor(irr::video::SColor(255, 56, 189, 248));
-			if(loginCardDescFont) stDonAmounts[di]->setOverrideFont(loginCardDescFont);
-			else if(loginDescFont) stDonAmounts[di]->setOverrideFont(loginDescFont);
+			if(loginTitleFont) stDonAmounts[di]->setOverrideFont(loginTitleFont);
+			else if(loginCardTitleFont) stDonAmounts[di]->setOverrideFont(loginCardTitleFont);
 			stDonDescs[di] = env->addStaticText(donDescs[di], irr::core::recti(0, 0, 10, 10), false, true, wDonCards[di]);
 			stDonDescs[di]->setWordWrap(true);
 			stDonDescs[di]->setOverrideColor(irr::video::SColor(255, 148, 163, 184));
 			if(loginCardDescFont) stDonDescs[di]->setOverrideFont(loginCardDescFont);
 			else if(loginDescFont) stDonDescs[di]->setOverrideFont(loginDescFont);
 			stDonPrices[di] = env->addStaticText(donPrices[di], irr::core::recti(0, 0, 10, 10), false, false, wDonCards[di]);
+			stDonPrices[di]->setTextAlignment(irr::gui::EGUIA_CENTER, irr::gui::EGUIA_CENTER);
 			stDonPrices[di]->setOverrideColor(irr::video::SColor(255, 251, 191, 36));
-			if(loginCardTitleFont) stDonPrices[di]->setOverrideFont(loginCardTitleFont);
-			else if(loginUiFont) stDonPrices[di]->setOverrideFont(loginUiFont);
+			if(loginTitleFont) stDonPrices[di]->setOverrideFont(loginTitleFont);
+			else if(loginCardTitleFont) stDonPrices[di]->setOverrideFont(loginCardTitleFont);
 			btnDonSolicitar[di] = env->addButton(irr::core::recti(0, 0, 10, 10), wDonCards[di], BUTTON_STORE_DON_0 + di, L"Solicitar");
 			styleDarkBtn(btnDonSolicitar[di]);
 			btnDonSolicitar[di]->setImage(nullptr);
