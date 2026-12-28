@@ -695,6 +695,7 @@ struct adventure_mode_panel_elements {
 	irr::gui::IGUIButton* btnDuelRewardSaveReplay{ nullptr };
 	irr::gui::IGUIButton* btnDuelRewardAccept{ nullptr };
 	irr::gui::IGUIButton* btnDuelRewardRematch{ nullptr };
+	uint32_t duelRewardUnlockTime{ 0 };
 	irr::gui::IGUIStaticText* stAdventureNPCName{ nullptr };
 	irr::gui::IGUIStaticText* stAdventureNPCLevel{ nullptr };
 	irr::gui::IGUIStaticText* stAdventureNPCDeck{ nullptr };
