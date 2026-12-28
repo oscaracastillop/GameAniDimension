@@ -1293,8 +1293,10 @@ public:
 		std::wstring descripcion;
 		std::wstring serieNombre;
 		long long precio{ 0 };
+		long long precioCD{ 100 };
 		int cartasPorSobre{ 3 };
 		int totalCartasPool{ 0 };
+		int cartasObtenidas{ 0 };
 	};
 	struct UserMedalItem {
 		int id{ 0 };
@@ -1502,7 +1504,9 @@ public:
 	irr::gui::IGUIImage* imgPackCardArts[12]{ nullptr };
 	irr::gui::IGUIStaticText* stPackCardTitles[12]{ nullptr };
 	irr::gui::IGUIStaticText* stPackCardDescs[12]{ nullptr };
+	irr::gui::IGUIStaticText* stPackCardProgress[12]{ nullptr };
 	irr::gui::IGUIButton* btnPackCardBuy[12]{ nullptr };
+	irr::gui::IGUIButton* btnPackCardBuyCD[12]{ nullptr };
 	irr::gui::IGUIButton* btnPackCardView[12]{ nullptr };
 	irr::gui::IGUIButton* btnStorePackPrev{ nullptr };
 	irr::gui::IGUIButton* btnStorePackNext{ nullptr };
@@ -1947,7 +1951,7 @@ public:
 	void RequestBuyBoosterIdx(int storeIdx, bool useCD);
 	void RequestBuyVipIdx(int storeIdx);
 	void RequestBuyCardIdx(int storeIdx, bool useCD);
-	void RequestBuyPackIdx(int storeIdx);
+	void RequestBuyPackIdx(int storeIdx, bool useCD = false);
 	void ViewPackCardsIdx(int storeIdx);
 	void ExecuteConfirmedPurchase();
 	void ActivateSelectedAvatar();

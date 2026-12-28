@@ -5437,13 +5437,7 @@ void Game::PopulateEconomyScreens() {
 		const char* donImgs[5] = { "textures/shop1.png", "textures/shop2.png", "textures/shop3.png", "textures/shop4.png", "textures/shop5.png" };
 		const wchar_t* donNames[5] = { L"Fragmento Dimensional", L"Cofre Dimensional", L"Orbe Legendario", L"Arqueta Imperial", L"B\u00F3veda del Fara\u00F3n" };
 		const wchar_t* donAmts[5] = { L"100 CD", L"210 CD (+10 regalo)", L"550 CD (+50 regalo)", L"1,150 CD (+150 regalo)", L"2,400 CD (+400 regalo)" };
-		const wchar_t* donDescs[5] = {
-			L"Ideal para iniciar: alcanza para 2 Avatares (50 CD c/u) o potenciadores.",
-			L"Excelente impulso: compra tu Avatar favorito y sube hasta +120% EXP o SS.",
-			L"Poder concentrado: alcanza para fullear al 300% EXP o SS y subir Luck.",
-			L"Capacidad masiva: fullea 300% EXP y 300% SS y avanza fuerte en Luck.",
-			L"El paquete supremo: fullea un Avatar al 100% (300/300/100) + 400 CD."
-		};
+		const wchar_t* donDescs[5] = { L"", L"", L"", L"", L"" };
 		const wchar_t* donPrices[5] = { L"$4.99 USD", L"$9.99 USD", L"$24.99 USD", L"$49.99 USD", L"$99.99 USD" };
 		bool oldMip = driver->getTextureCreationFlag(irr::video::ETCF_CREATE_MIP_MAPS);
 		driver->setTextureCreationFlag(irr::video::ETCF_CREATE_MIP_MAPS, false);
@@ -5473,6 +5467,7 @@ void Game::PopulateEconomyScreens() {
 			btnDonSolicitar[di] = env->addButton(irr::core::recti(0, 0, 10, 10), wDonCards[di], BUTTON_STORE_DON_0 + di, L"Solicitar");
 			styleDarkBtn(btnDonSolicitar[di]);
 			btnDonSolicitar[di]->setImage(nullptr);
+			btnDonSolicitar[di]->setVisible(false);
 			btnDonSolicitar[di]->setPressedImage(nullptr);
 			btnDonSolicitar[di]->setDrawBorder(true);
 			btnDonSolicitar[di]->setOverrideColor(irr::video::SColor(255, 56, 189, 248));
@@ -5762,13 +5757,21 @@ void Game::PopulateEconomyScreens() {
 		stPackCardDescs[i]->setOverrideColor(irr::video::SColor(255, 148, 163, 184));
 		if(loginCardDescFont) stPackCardDescs[i]->setOverrideFont(loginCardDescFont);
 		else if(loginLogTimeFont) stPackCardDescs[i]->setOverrideFont(loginLogTimeFont);
+		stPackCardProgress[i] = env->addStaticText(L"", irr::core::recti(0, 0, 10, 10), false, false, wPackCards[i]);
+		stPackCardProgress[i]->setOverrideColor(irr::video::SColor(255, 56, 189, 248));
+		if(loginCardDescFont) stPackCardProgress[i]->setOverrideFont(loginCardDescFont);
+		else if(loginLogTimeFont) stPackCardProgress[i]->setOverrideFont(loginLogTimeFont);
 		btnPackCardBuy[i] = env->addButton(irr::core::recti(0, 0, 10, 10), wPackCards[i], BUTTON_STORE_PACK_BUY_0 + i, L"Comprar");
+		btnPackCardBuyCD[i] = env->addButton(irr::core::recti(0, 0, 10, 10), wPackCards[i], BUTTON_STORE_PACK_BUY_CD_0 + i, L"100 CD");
 		btnPackCardView[i] = env->addButton(irr::core::recti(0, 0, 10, 10), wPackCards[i], BUTTON_STORE_PACK_VIEW_0 + i, L"Ver Cartas");
 		styleDarkBtn(btnPackCardBuy[i]);
 		btnPackCardBuy[i]->setOverrideColor(irr::video::SColor(255, 251, 191, 36));
+		styleDarkBtn(btnPackCardBuyCD[i]);
+		btnPackCardBuyCD[i]->setOverrideColor(irr::video::SColor(255, 56, 189, 248));
 		styleDarkBtn(btnPackCardView[i]);
 		if(loginCardDescFont) {
 			btnPackCardBuy[i]->setOverrideFont(loginCardDescFont);
+			btnPackCardBuyCD[i]->setOverrideFont(loginCardDescFont);
 			btnPackCardView[i]->setOverrideFont(loginCardDescFont);
 		}
 	}
@@ -7369,26 +7372,37 @@ void Game::ResizeEconomyScreens() {
 		const irr::s32 gridTop = topY + Scale(102);
 		const irr::s32 pageBarH = Scale(34);
 		const irr::s32 gridBot = botY - pageBarH - Scale(12);
-		const irr::s32 gap = Scale(10);
-		const irr::s32 cardW = (W - 2 * pad - 5 * gap) / 6;
-		const irr::s32 cardH = std::max<irr::s32>(Scale(140), (gridBot - gridTop - gap) / 2);
+		const irr::s32 gap = Scale(14);
+		const irr::s32 cardW = (W - 2 * pad - 4 * gap) / 5;
+		const irr::s32 cardH = std::max<irr::s32>(Scale(320), gridBot - gridTop);
 		for(int i = 0; i < 12; ++i) {
-			int row = i / 6;
-			int col = i % 6;
-			irr::s32 cx = pad + col * (cardW + gap);
-			irr::s32 cy = gridTop + row * (cardH + gap);
+			if(i >= 5) {
+				if(wPackCards[i]) wPackCards[i]->setVisible(false);
+				continue;
+			}
+			irr::s32 cx = pad + i * (cardW + gap);
+			irr::s32 cy = gridTop;
 			if(wPackCards[i]) {
 				wPackCards[i]->setRelativePosition(irr::core::recti(cx, cy, cx + cardW, cy + cardH));
-				irr::s32 halfB = (cardW - Scale(20)) / 2;
-				if(btnPackCardBuy[i]) btnPackCardBuy[i]->setRelativePosition(irr::core::recti(Scale(8), cardH - Scale(34), Scale(8) + halfB, cardH - Scale(8)));
-				if(btnPackCardView[i]) btnPackCardView[i]->setRelativePosition(irr::core::recti(Scale(12) + halfB, cardH - Scale(34), cardW - Scale(8), cardH - Scale(8)));
-				if(stPackCardDescs[i]) stPackCardDescs[i]->setRelativePosition(irr::core::recti(Scale(8), cardH - Scale(52), cardW - Scale(8), cardH - Scale(36)));
-				if(stPackCardTitles[i]) stPackCardTitles[i]->setRelativePosition(irr::core::recti(Scale(8), cardH - Scale(90), cardW - Scale(8), cardH - Scale(54)));
-				irr::s32 maxArtH = cardH - Scale(94);
-				irr::s32 artH = std::max<irr::s32>(Scale(60), maxArtH);
+				irr::s32 btnH = Scale(28);
+				irr::s32 btnGap = Scale(6);
+				irr::s32 yView = cardH - Scale(10) - btnH;
+				irr::s32 yBuyCD = yView - btnGap - btnH;
+				irr::s32 yBuySS = yBuyCD - btnGap - btnH;
+				irr::s32 yProg = yBuySS - Scale(22);
+				irr::s32 yDesc = yProg - Scale(22);
+				irr::s32 yTitle = yDesc - Scale(42);
+				if(btnPackCardView[i]) btnPackCardView[i]->setRelativePosition(irr::core::recti(Scale(10), yView, cardW - Scale(10), yView + btnH));
+				if(btnPackCardBuyCD[i]) btnPackCardBuyCD[i]->setRelativePosition(irr::core::recti(Scale(10), yBuyCD, cardW - Scale(10), yBuyCD + btnH));
+				if(btnPackCardBuy[i]) btnPackCardBuy[i]->setRelativePosition(irr::core::recti(Scale(10), yBuySS, cardW - Scale(10), yBuySS + btnH));
+				if(stPackCardProgress[i]) stPackCardProgress[i]->setRelativePosition(irr::core::recti(Scale(10), yProg, cardW - Scale(10), yBuySS - Scale(2)));
+				if(stPackCardDescs[i]) stPackCardDescs[i]->setRelativePosition(irr::core::recti(Scale(10), yDesc, cardW - Scale(10), yProg - Scale(2)));
+				if(stPackCardTitles[i]) stPackCardTitles[i]->setRelativePosition(irr::core::recti(Scale(10), yTitle, cardW - Scale(10), yDesc - Scale(2)));
+				irr::s32 maxArtH = yTitle - Scale(14);
+				irr::s32 artH = std::max<irr::s32>(Scale(90), maxArtH);
 				irr::s32 artW = (artH * 177) / 254;
-				if(artW > cardW - Scale(14)) { artW = cardW - Scale(14); artH = (artW * 254) / 177; }
-				if(imgPackCardArts[i]) imgPackCardArts[i]->setRelativePosition(irr::core::recti((cardW - artW) / 2, Scale(4), (cardW + artW) / 2, Scale(4) + artH));
+				if(artW > cardW - Scale(20)) { artW = cardW - Scale(20); artH = (artW * 254) / 177; }
+				if(imgPackCardArts[i]) imgPackCardArts[i]->setRelativePosition(irr::core::recti((cardW - artW) / 2, Scale(10), (cardW + artW) / 2, Scale(10) + artH));
 			}
 		}
 		irr::s32 py = botY - pageBarH;
@@ -9078,8 +9092,10 @@ void Game::OpenStorePacks() {
 				it.descripcion = BufferIO::DecodeUTF8(SafeJsonStr(p, "descripcion", ""));
 				it.serieNombre = BufferIO::DecodeUTF8(SafeJsonStr(p, "serieNombre", ""));
 				it.precio = SafeJsonInt64(p, "precioStarShips", 0);
+				it.precioCD = SafeJsonInt64(p, "precioCD", 100);
 				it.cartasPorSobre = SafeJsonInt(p, "cartasPorSobre", 3);
 				it.totalCartasPool = SafeJsonInt(p, "totalCartasPool", 0);
+				it.cartasObtenidas = SafeJsonInt(p, "cartasObtenidas", 0);
 				storePacks.push_back(it);
 			}
 		}
@@ -9108,12 +9124,16 @@ void Game::RefreshStorePacksPage() {
 				storePackFiltered.push_back(i);
 		}
 	}
-	int totalPages = std::max(1, ((int)storePackFiltered.size() + 11) / 12);
+	int totalPages = std::max(1, ((int)storePackFiltered.size() + 4) / 5);
 	if(storePackPage >= totalPages) storePackPage = totalPages - 1;
 	if(storePackPage < 0) storePackPage = 0;
 	for(int slot = 0; slot < 12; ++slot) {
 		storePackPendingArt[slot] = 0;
-		int pos = storePackPage * 12 + slot;
+		if(slot >= 5) {
+			if(wPackCards[slot]) wPackCards[slot]->setVisible(false);
+			continue;
+		}
+		int pos = storePackPage * 5 + slot;
 		if(pos < (int)storePackFiltered.size()) {
 			const auto& p = storePacks[storePackFiltered[pos]];
 			if(wPackCards[slot]) wPackCards[slot]->setVisible(true);
@@ -9125,9 +9145,18 @@ void Game::RefreshStorePacksPage() {
 			if(stPackCardTitles[slot]) stPackCardTitles[slot]->setText(p.nombre.c_str());
 			if(stPackCardDescs[slot])
 				stPackCardDescs[slot]->setText(epro::format(L"{} \u2022 {} cartas", p.serieNombre, p.totalCartasPool).c_str());
+			if(stPackCardProgress[slot]) {
+				int pct = (p.totalCartasPool > 0) ? ((p.cartasObtenidas * 100) / p.totalCartasPool) : 0;
+				if(pct > 100) pct = 100;
+				stPackCardProgress[slot]->setText(epro::format(L"Colecci\u00F3n: {}/{} ({}%)", p.cartasObtenidas, p.totalCartasPool, pct).c_str());
+			}
 			if(btnPackCardBuy[slot]) {
 				btnPackCardBuy[slot]->setText(epro::format(L"{} SS", p.precio).c_str());
 				btnPackCardBuy[slot]->setOverrideColor(irr::video::SColor(255, 251, 191, 36));
+			}
+			if(btnPackCardBuyCD[slot]) {
+				btnPackCardBuyCD[slot]->setText(epro::format(L"{} CD", p.precioCD).c_str());
+				btnPackCardBuyCD[slot]->setOverrideColor(irr::video::SColor(255, 56, 189, 248));
 			}
 		} else {
 			if(wPackCards[slot]) wPackCards[slot]->setVisible(false);
@@ -9207,17 +9236,27 @@ void Game::RequestBuyCardIdx(int storeIdx, bool useCD) {
 	env->getRootGUIElement()->bringToFront(wConfirmPurchase);
 }
 
-void Game::RequestBuyPackIdx(int storeIdx) {
+void Game::RequestBuyPackIdx(int storeIdx, bool useCD) {
 	if(storeIdx < 0 || storeIdx >= (int)storePacks.size()) return;
 	const auto& p = storePacks[storeIdx];
-	if(playerStarShips < p.precio) {
-		PopupMessage(epro::format(L"StarShips insuficientes. Necesitas {} SS y tienes {} SS.", p.precio, playerStarShips));
-		return;
+	if(useCD) {
+		if(playerCristales < p.precioCD) {
+			PopupMessage(epro::format(L"Cristales insuficientes. Necesitas {} CD y tienes {} CD.", p.precioCD, playerCristales));
+			return;
+		}
+	} else {
+		if(playerStarShips < p.precio) {
+			PopupMessage(epro::format(L"StarShips insuficientes. Necesitas {} SS y tienes {} SS.", p.precio, playerStarShips));
+			return;
+		}
 	}
-	pendingConfirmType = 8;
+	pendingConfirmType = useCD ? 11 : 8;
 	pendingConfirmId = p.id;
 	stConfirmPurchaseTitle->setText(L"CONFIRMAR COMPRA DE SOBRE");
-	stConfirmPurchaseMsg->setText(epro::format(L"\u00BFEst\u00E1s seguro de comprar y abrir \"{}\" por {} SS?\nLas {} cartas ir\u00E1n directo a tu inventario.", p.nombre, p.precio, p.cartasPorSobre).c_str());
+	if(useCD)
+		stConfirmPurchaseMsg->setText(epro::format(L"\u00BFEst\u00E1s seguro de comprar y abrir \"{}\" por {} CD?\nLas {} cartas ir\u00E1n directo a tu inventario.", p.nombre, p.precioCD, p.cartasPorSobre).c_str());
+	else
+		stConfirmPurchaseMsg->setText(epro::format(L"\u00BFEst\u00E1s seguro de comprar y abrir \"{}\" por {} SS?\nLas {} cartas ir\u00E1n directo a tu inventario.", p.nombre, p.precio, p.cartasPorSobre).c_str());
 	wConfirmPurchase->setVisible(true);
 	env->getRootGUIElement()->bringToFront(wConfirmPurchase);
 }
@@ -9323,8 +9362,9 @@ void Game::ExecuteConfirmedPurchase() {
 		body["tiendaCartaId"] = cId;
 		body["moneda"] = (cType == 7) ? "CD" : "SS";
 		ep = "/api/store/buy-card";
-	} else if(cType == 8) {
+	} else if(cType == 8 || cType == 11) {
 		body["sobreId"] = cId;
+		body["usarCD"] = (cType == 11);
 		ep = "/api/store/packs/buy";
 	} else return;
 
@@ -11952,7 +11992,13 @@ bool Game::MainLoop() {
 					for(int i = 0; i < 12; ++i) drawNeon(wPackPoolCards[i], cPurp);
 					drawNeon(btnPackPoolPrev, cCyan); drawNeon(btnPackPoolNext, cCyan); drawNeon(btnPackPoolClose, cGold);
 				} else {
-					for(int i = 0; i < 12; ++i) drawNeon(wPackCards[i], cPurp);
+					for(int i = 0; i < 5; ++i) {
+						drawNeon(wPackCards[i], cPurp);
+						if(wPackCards[i] && wPackCards[i]->isVisible()) {
+							drawNeon(btnPackCardBuy[i], cGold);
+							drawNeon(btnPackCardBuyCD[i], cCyan);
+						}
+					}
 					drawNeon(btnStorePackSearch, cCyan); drawNeon(btnStorePackPrev, cCyan); drawNeon(btnStorePackNext, cCyan);
 					drawNeon(btnStorePackBack, irr::video::SColor(160, 148, 163, 184));
 					drawNeon(btnStorePackHelp, cCyan);
