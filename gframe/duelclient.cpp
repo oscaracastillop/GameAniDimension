@@ -170,6 +170,7 @@ void DuelClient::ConnectTimeout([[maybe_unused]] evutil_socket_t fd, [[maybe_unu
 	event_base_loopbreak(client_base);
 }
 void DuelClient::StopClient(bool is_exiting) {
+	if(mainGame) mainGame->currentRoomIsSinLimite = false;
 	mainGame->frameSignal.SetNoWait(true);
 	if((connect_state & 0x7) != 0) {
 		is_closing = is_exiting;
@@ -1014,6 +1015,10 @@ void DuelClient::HandleSTOCPacketLanAsync(const std::vector<uint8_t>& data) {
 			mainGame->stHostPrepRule3->setText(strCol3.data());
 		mainGame->stHostPrepRuleR->setText(strR.data());
 		mainGame->stHostPrepRuleL->setText(strL.data());
+		if(mainGame->isAdventureMode) {
+			mainGame->currentRoomIsSinLimite = false;
+			mainGame->isUnlimitedDeckMode = false;
+		}
 		mainGame->RefreshDeck(mainGame->cbDeckSelect);
 		mainGame->cbDeckSelect->setEnabled(true);
 		if(mainGame->isAdventureMode) {

@@ -70,6 +70,8 @@ void DeckBuilder::Initialize(bool refresh) {
 		mainGame->cbDBDecks->setSelected(0);
 		Deck tmp = mainGame->unlimitedDeck;
 		SetCurrentDeck(std::move(tmp));
+	} else {
+		mainGame->currentRoomIsSinLimite = false;
 	}
 	mainGame->wFilter->setVisible(true);
 	mainGame->wSort->setVisible(true);
@@ -113,12 +115,14 @@ void DeckBuilder::Terminate(bool showmenu) {
 	}
 	mainGame->wDeckEdit->setVisible(false);
 	if(mainGame->btnSellCard) mainGame->btnSellCard->setVisible(false);
-	if(mainGame->isUnlimitedDeckMode) {
+	const bool wasUnlimited = mainGame->isUnlimitedDeckMode;
+	if(wasUnlimited) {
 		mainGame->isUnlimitedDeckMode = false;
 		if(mainGame->btnSaveDeckAs) mainGame->btnSaveDeckAs->setVisible(true);
 		if(mainGame->btnDeleteDeck) mainGame->btnDeleteDeck->setVisible(true);
 		if(mainGame->btnRenameDeck) mainGame->btnRenameDeck->setVisible(true);
 		if(mainGame->btnSetActiveDeck) mainGame->btnSetActiveDeck->setVisible(true);
+		SetCurrentDeck(Deck{});
 	}
 	mainGame->wCategories->setVisible(false);
 	mainGame->wFilter->setVisible(false);
@@ -142,12 +146,14 @@ void DeckBuilder::Terminate(bool showmenu) {
 	mainGame->scrFilter->setVisible(false);
 	mainGame->SetMessageWindow();
 	int sel = mainGame->cbDBDecks->getSelected();
-	if(sel >= 0)
+	if(!wasUnlimited && sel >= 0)
 		gGameConfig->lastdeck = mainGame->cbDBDecks->getItem(sel);
+	if(wasUnlimited)
+		mainGame->RefreshDeck(mainGame->cbDBDecks);
 	gGameConfig->lastlflist = gdeckManager->_lfList[mainGame->cbDBLFList->getSelected()].hash;
 }
 bool DeckBuilder::SetCurrentDeckFromFile(epro::path_stringview file, bool separated, RITUAL_LOCATION rituals_in_extra) {
-	if(mainGame->isLoggedIn && mainGame->currentRoomIsSinLimite) {
+	if(mainGame->isLoggedIn && mainGame->currentRoomIsSinLimite && !mainGame->isAdventureMode && !mainGame->is_building && mainGame->wHostPrepare && mainGame->wHostPrepare->isVisible()) {
 		Deck tmp = mainGame->unlimitedDeck;
 		SetCurrentDeck(std::move(tmp));
 		return true;
