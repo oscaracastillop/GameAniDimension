@@ -469,12 +469,15 @@ void CGUICustomTabControl::draw() {
 			//activetext = text;
 			activeTab = Tabs[i];
 		} else {
-			skin->draw3DTabButton(this, false, frameRect, &AbsoluteClippingRect, VerticalAlignment);
+			if(Border) {
+				skin->draw3DTabButton(this, false, frameRect, &AbsoluteClippingRect, VerticalAlignment);
+			}
 
 			// draw text
 			core::rect<s32> textClipRect(frameRect);	// TODO: exact size depends on borders in draw3DTabButton which we don't get with current interface
 			textClipRect.clipAgainst(AbsoluteClippingRect);
-			font->draw(text, frameRect, Tabs[i]->getTextColor(),
+			const video::SColor inactiveCol = Border ? Tabs[i]->getTextColor() : video::SColor(210, 175, 195, 220);
+			font->draw(text, frameRect, inactiveCol,
 					   true, true, &textClipRect);
 		}
 
@@ -490,23 +493,35 @@ void CGUICustomTabControl::draw() {
 			frameRect.LowerRightCorner.X = right + 2;
 			frameRect.UpperLeftCorner.Y -= 2;
 
-			skin->draw3DTabButton(this, true, frameRect, &AbsoluteClippingRect, VerticalAlignment);
+			if(Border) {
+				skin->draw3DTabButton(this, true, frameRect, &AbsoluteClippingRect, VerticalAlignment);
+			}
 
 			// draw text
 			core::rect<s32> textClipRect(frameRect);	// TODO: exact size depends on borders in draw3DTabButton which we don't get with current interface
 			textClipRect.clipAgainst(AbsoluteClippingRect);
-			font->draw(activeTab->getText(), frameRect, activeTab->getTextColor(),
+			const video::SColor activeCol = Border ? activeTab->getTextColor() : video::SColor(255, 248, 250, 252);
+			font->draw(activeTab->getText(), frameRect, activeCol,
 					   true, true, &textClipRect);
 
-			tr.UpperLeftCorner.X = AbsoluteRect.UpperLeftCorner.X;
-			tr.LowerRightCorner.X = left - 1;
-			tr.UpperLeftCorner.Y = frameRect.LowerRightCorner.Y - 1;
-			tr.LowerRightCorner.Y = frameRect.LowerRightCorner.Y;
-			driver->draw2DRectangle(skin->getColor(EGDC_3D_HIGH_LIGHT), tr, &AbsoluteClippingRect);
+			if(Border) {
+				tr.UpperLeftCorner.X = AbsoluteRect.UpperLeftCorner.X;
+				tr.LowerRightCorner.X = left - 1;
+				tr.UpperLeftCorner.Y = frameRect.LowerRightCorner.Y - 1;
+				tr.LowerRightCorner.Y = frameRect.LowerRightCorner.Y;
+				driver->draw2DRectangle(skin->getColor(EGDC_3D_HIGH_LIGHT), tr, &AbsoluteClippingRect);
 
-			tr.UpperLeftCorner.X = right;
-			tr.LowerRightCorner.X = AbsoluteRect.LowerRightCorner.X;
-			driver->draw2DRectangle(skin->getColor(EGDC_3D_HIGH_LIGHT), tr, &AbsoluteClippingRect);
+				tr.UpperLeftCorner.X = right;
+				tr.LowerRightCorner.X = AbsoluteRect.LowerRightCorner.X;
+				driver->draw2DRectangle(skin->getColor(EGDC_3D_HIGH_LIGHT), tr, &AbsoluteClippingRect);
+			} else {
+				// Clean subtle bottom hairline + active cyan underline (no borders/boxes)
+				core::rect<s32> lineR(AbsoluteRect.UpperLeftCorner.X, frameRect.LowerRightCorner.Y - 1,
+					AbsoluteRect.LowerRightCorner.X, frameRect.LowerRightCorner.Y);
+				driver->draw2DRectangle(video::SColor(55, 56, 189, 248), lineR, &AbsoluteClippingRect);
+				core::rect<s32> ulR(left + 4, frameRect.LowerRightCorner.Y - 2, right - 4, frameRect.LowerRightCorner.Y);
+				driver->draw2DRectangle(video::SColor(255, 56, 189, 248), ulR, &AbsoluteClippingRect);
+			}
 		} else {
 
 			frameRect.UpperLeftCorner.X = left - 2;
