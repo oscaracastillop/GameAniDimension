@@ -1508,6 +1508,8 @@ bool MenuHandler::OnEvent(const irr::SEvent& event) {
 				break;
 			}
 			case BUTTON_DECK_EDIT: {
+				mainGame->isUnlimitedDeckMode = false;
+				mainGame->currentRoomIsSinLimite = false;
 				if(mainGame->isLoggedIn) mainGame->FetchUserInventoryAndDecks();
 				mainGame->RefreshDeck(mainGame->cbDBDecks);
 				if(open_file && mainGame->deckBuilder.SetCurrentDeckFromFile(open_file_name, true)) {
