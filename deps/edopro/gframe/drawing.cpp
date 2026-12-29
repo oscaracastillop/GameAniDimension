@@ -1502,8 +1502,11 @@ void Game::DrawDeckBd() {
 								  Resize(860, height_offset + 196 + i * 66, 1015, height_offset + 211 + i * 66), 0xffffffff, 0xff000000, false, false, &rect);
 			}
 			if(isLoggedIn) {
-				auto invIt = cardInventory.find(ptr->code);
-				int owned = (invIt != cardInventory.end()) ? invIt->second : 0;
+				int owned = 3;
+				if(!isUnlimitedDeckMode) {
+					auto invIt = cardInventory.find(ptr->code);
+					owned = (invIt != cardInventory.end()) ? invIt->second : 0;
+				}
 				auto dkIt = deckCounts.find(ptr->code);
 				int inDeck = (dkIt != deckCounts.end()) ? dkIt->second : 0;
 				int disp = std::max(0, owned - inDeck);

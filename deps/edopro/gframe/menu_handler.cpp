@@ -350,6 +350,8 @@ bool MenuHandler::OnEvent(const irr::SEvent& event) {
 				break;
 			}
 			case BUTTON_NAV_DECK: {
+				mainGame->isUnlimitedDeckMode = false;
+				mainGame->currentRoomIsSinLimite = false;
 				mainGame->HideAllEcosystemScreens();
 				mainGame->ShowTopNavBar(false);
 				if(mainGame->isLoggedIn) mainGame->FetchUserInventoryAndDecks();
@@ -360,6 +362,7 @@ bool MenuHandler::OnEvent(const irr::SEvent& event) {
 				}
 				mainGame->HideElement(mainGame->wMainMenu);
 				mainGame->deckBuilder.Initialize();
+				mainGame->deckBuilder.StartFilter(true);
 				break;
 			}
 			case BUTTON_QUICK_DUEL:
@@ -1523,6 +1526,7 @@ bool MenuHandler::OnEvent(const irr::SEvent& event) {
 				}
 				mainGame->HideElement(mainGame->wMainMenu);
 				mainGame->deckBuilder.Initialize();
+				mainGame->deckBuilder.StartFilter(true);
 				break;
 			}
 			case BUTTON_MSG_OK: {
