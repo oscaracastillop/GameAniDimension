@@ -1074,6 +1074,16 @@ bool MenuHandler::OnEvent(const irr::SEvent& event) {
 				}
 				break;
 			}
+			case BUTTON_TRIVIA_CARD_0:
+			case BUTTON_TRIVIA_CARD_1:
+			case BUTTON_TRIVIA_CARD_2:
+			case BUTTON_TRIVIA_CARD_3: {
+				int idx = id - BUTTON_TRIVIA_CARD_0;
+				if(idx >= 0 && idx < 4 && mainGame->triviaActive && mainGame->triviaRevealed && !mainGame->triviaSubmitting) {
+					mainGame->SubmitTriviaAnswer(mainGame->triviaCardCodes[idx]);
+				}
+				break;
+			}
 			case BUTTON_DUEL_REWARD_ACCEPT: {
 				if(mainGame->wDuelReward) mainGame->wDuelReward->setVisible(false);
 				mainGame->pendingDuelReward.valid = false;
