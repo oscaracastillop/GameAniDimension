@@ -726,9 +726,6 @@ struct adventure_mode_panel_elements {
 	uint32_t triviaCardCodes[4]{ 0, 0, 0, 0 };
 	uint32_t triviaRevealAtMs{ 0 };
 	uint32_t triviaExpireAtMs{ 0 };
-	void OpenTriviaModal(const std::string& token, const std::string& pregunta, const std::vector<uint32_t>& cards, int waitSec, int answerSec, const std::wstring& customSub = L"");
-	void SubmitTriviaAnswer(uint32_t passcode);
-	void StartDuelRewardCountdown();
 	irr::gui::IGUIStaticText* stAdventureNPCName{ nullptr };
 	irr::gui::IGUIStaticText* stAdventureNPCLevel{ nullptr };
 	irr::gui::IGUIStaticText* stAdventureNPCDeck{ nullptr };
@@ -1992,6 +1989,9 @@ public:
 	bool LoadUnlimitedDeckFromServer();
 	bool SaveUnlimitedDeckToServer(const Deck& dk, std::wstring& errOut);
 	void OpenUnlimitedDeckEditor();
+	void OpenTriviaModal(const std::string& token, const std::string& pregunta, const std::vector<uint32_t>& cards, int waitSec, int answerSec, const std::wstring& customSub = L"");
+	void SubmitTriviaAnswer(uint32_t passcode);
+	void StartDuelRewardCountdown();
 	void ViewPackCardsIdx(int storeIdx);
 	void ExecuteConfirmedPurchase();
 	void ActivateSelectedAvatar();
