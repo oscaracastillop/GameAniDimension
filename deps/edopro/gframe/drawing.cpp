@@ -525,37 +525,51 @@ void Game::DrawMisc() {
 		driver->setTransform(irr::video::ETS_WORLD, it);
 		driver->drawVertexPrimitiveList(matManager.vChainNum, 4, matManager.iRectangle, 2);
 	}
-	//lp bar
+	//lp bar (Modern unified top header bar - HUD only, duel field untouched)
 	const auto& self = dInfo.isTeam1 ? dInfo.selfnames : dInfo.opponames;
 	const auto& oppo = dInfo.isTeam1 ? dInfo.opponames : dInfo.selfnames;
-	const auto lpframe_pos = ((dInfo.turn % 2 && dInfo.isFirst) || (!(dInfo.turn % 2) && !dInfo.isFirst)) ?
-						Resize(327, 8, 630, 51 + static_cast<irr::s32>(23 * (self.size() - 1))) :
-						Resize(689, 8, 991, 51 + static_cast<irr::s32>(23 * (oppo.size() - 1)));
-	driver->draw2DRectangle(skin::DUELFIELD_TURNPLAYER_COLOR_VAL, lpframe_pos);
-	driver->draw2DRectangleOutline(lpframe_pos, skin::DUELFIELD_TURNPLAYER_OUTLINE_COLOR_VAL);
-	driver->draw2DImage(imageManager.tLPFrame, Resize(330, 10, 629, 30), irr::core::recti(0, 0, 200, 20), 0, 0, true);
-	driver->draw2DImage(imageManager.tLPFrame, Resize(691, 10, 990, 30), irr::core::recti(0, 0, 200, 20), 0, 0, true);
-
-#define SKCOLOR(what) skin::LPBAR_##what##_VAL
-#define RECTCOLOR(what) SKCOLOR(what##_TOP_LEFT), SKCOLOR(what##_TOP_RIGHT), SKCOLOR(what##_BOTTOM_LEFT), SKCOLOR(what##_BOTTOM_RIGHT)
-#define	DRAWRECT(rect_pos,what,clip) do { driver->draw2DRectangleClip(rect_pos, RECTCOLOR(what),nullptr,clip); } while(0)
-	if(dInfo.lp[0]) {
-		const auto lpbar_pos = Resize(335, 12, 625, 28);
-		if(dInfo.lp[0] < dInfo.startlp) {
-			auto cliprect = Resize(335, 12, 335 + 290 * (dInfo.lp[0] / static_cast<double>(dInfo.startlp)), 28);
-			DRAWRECT(lpbar_pos, 1, &cliprect);
-		} else {
-			DRAWRECT(lpbar_pos, 1, nullptr);
-		}
+	const bool isP1Turn = ((dInfo.turn % 2 && dInfo.isFirst) || (!(dInfo.turn % 2) && !dInfo.isFirst));
+	const irr::s32 extraNamesH = static_cast<irr::s32>(20 * std::max<size_t>(0, std::max(self.size(), oppo.size()) - 1));
+	const auto headerRect = Resize(318, 2, 1010, 50 + extraNamesH);
+	driver->draw2DRectangle(headerRect,
+		irr::video::SColor(225, 9, 14, 28), irr::video::SColor(225, 9, 14, 28),
+		irr::video::SColor(185, 9, 14, 28), irr::video::SColor(185, 9, 14, 28));
+	// Active turn player subtle highlight + top accent bar
+	if(isP1Turn) {
+		driver->draw2DRectangle(irr::video::SColor(38, 56, 189, 248), Resize(318, 2, 620, 49 + extraNamesH));
+		driver->draw2DRectangle(irr::video::SColor(255, 56, 189, 248), Resize(318, 2, 620, 4));
+	} else {
+		driver->draw2DRectangle(irr::video::SColor(38, 244, 63, 94), Resize(708, 2, 1010, 49 + extraNamesH));
+		driver->draw2DRectangle(irr::video::SColor(255, 244, 63, 94), Resize(708, 2, 1010, 4));
 	}
-	if(dInfo.lp[1] > 0) {
-		const auto lpbar_pos = Resize(696, 12, 986, 28);
-		if(dInfo.lp[1] < dInfo.startlp) {
-			auto cliprect = Resize(986 - 290 * (dInfo.lp[1] / static_cast<double>(dInfo.startlp)), 12, 986, 28);
-			DRAWRECT(lpbar_pos, 2, &cliprect);
-		} else {
-			DRAWRECT(lpbar_pos, 2, nullptr);
+	// Subtle bottom separator & center turn dividers
+	driver->draw2DRectangle(irr::video::SColor(115, 56, 189, 248), Resize(318, 49 + extraNamesH, 1010, 50 + extraNamesH));
+	driver->draw2DRectangle(irr::video::SColor(65, 148, 163, 184), Resize(620, 6, 621, 45));
+	driver->draw2DRectangle(irr::video::SColor(65, 148, 163, 184), Resize(708, 6, 709, 45));
+
+	// LP bars ("barra de sangre")
+	{
+		const auto lp1Track = Resize(326, 33, 508, 42);
+		driver->draw2DRectangle(irr::video::SColor(195, 15, 23, 42), lp1Track);
+		if(dInfo.lp[0] > 0) {
+			double ratio = dInfo.startlp > 0 ? std::min(1.0, std::max(0.0, dInfo.lp[0] / static_cast<double>(dInfo.startlp))) : 1.0;
+			auto fillRect = Resize(326, 33, 326 + static_cast<irr::s32>(182 * ratio), 42);
+			driver->draw2DRectangle(fillRect,
+				irr::video::SColor(255, 14, 165, 233), irr::video::SColor(255, 56, 208, 255),
+				irr::video::SColor(255, 2, 132, 199), irr::video::SColor(255, 14, 165, 233));
 		}
+		driver->draw2DRectangleOutline(lp1Track, irr::video::SColor(110, 56, 189, 248));
+
+		const auto lp2Track = Resize(820, 33, 1002, 42);
+		driver->draw2DRectangle(irr::video::SColor(195, 15, 23, 42), lp2Track);
+		if(dInfo.lp[1] > 0) {
+			double ratio = dInfo.startlp > 0 ? std::min(1.0, std::max(0.0, dInfo.lp[1] / static_cast<double>(dInfo.startlp))) : 1.0;
+			auto fillRect = Resize(1002 - static_cast<irr::s32>(182 * ratio), 33, 1002, 42);
+			driver->draw2DRectangle(fillRect,
+				irr::video::SColor(255, 251, 86, 122), irr::video::SColor(255, 225, 29, 72),
+				irr::video::SColor(255, 244, 63, 94), irr::video::SColor(255, 190, 18, 60));
+		}
+		driver->draw2DRectangleOutline(lp2Track, irr::video::SColor(110, 244, 63, 94));
 	}
 
 	if(lpframe > 0 && delta_frames) {
@@ -571,33 +585,52 @@ void Game::DrawMisc() {
 			DrawShadowText(lpcFont, lpcstring, Resize(400, 160, 920, 210), Resize(0, 2, 2, 0), (lpcalpha << 24) | lpccolor, (lpcalpha << 24) | 0x00ffffff, true);
 	}
 
-#undef SKCOLOR
-#define SKCOLOR(what) skin::TIMEBAR_##what##_VAL
-
+	// Time bars ("barra de tiempo")
 	if(!dInfo.isReplay && !dInfo.isSingleMode && dInfo.player_type < 7 && dInfo.time_limit) {
-		auto rectpos = Resize(525, 34, 625, 44);
-		auto cliprect = Resize(525, 34, 525 + dInfo.time_left[0] * 100 / dInfo.time_limit, 44);
-		DRAWRECT(rectpos, 1, &cliprect);
-		driver->draw2DRectangleOutline(rectpos, skin::TIMEBAR_1_OUTLINE_VAL);
-		rectpos = Resize(695, 34, 795, 44);
-		cliprect = Resize(795 - dInfo.time_left[1] * 100 / dInfo.time_limit, 34, 795, 44);
-		DRAWRECT(rectpos, 2, &cliprect);
-		driver->draw2DRectangleOutline(rectpos, skin::TIMEBAR_2_OUTLINE_VAL);
+		auto rectpos = Resize(516, 33, 612, 42);
+		driver->draw2DRectangle(irr::video::SColor(180, 15, 23, 42), rectpos);
+		double tRatio0 = std::min(1.0, std::max(0.0, dInfo.time_left[0] / static_cast<double>(dInfo.time_limit)));
+		if(tRatio0 > 0.0) {
+			auto fill0 = Resize(516, 33, 516 + static_cast<irr::s32>(96 * tRatio0), 42);
+			driver->draw2DRectangle(fill0,
+				irr::video::SColor(255, 245, 158, 11), irr::video::SColor(255, 251, 191, 36),
+				irr::video::SColor(255, 217, 119, 6), irr::video::SColor(255, 245, 158, 11));
+		}
+		driver->draw2DRectangleOutline(rectpos, irr::video::SColor(140, 251, 191, 36));
+
+		rectpos = Resize(716, 33, 812, 42);
+		driver->draw2DRectangle(irr::video::SColor(180, 15, 23, 42), rectpos);
+		double tRatio1 = std::min(1.0, std::max(0.0, dInfo.time_left[1] / static_cast<double>(dInfo.time_limit)));
+		if(tRatio1 > 0.0) {
+			auto fill1 = Resize(812 - static_cast<irr::s32>(96 * tRatio1), 33, 812, 42);
+			driver->draw2DRectangle(fill1,
+				irr::video::SColor(255, 251, 191, 36), irr::video::SColor(255, 245, 158, 11),
+				irr::video::SColor(255, 245, 158, 11), irr::video::SColor(255, 217, 119, 6));
+		}
+		driver->draw2DRectangleOutline(rectpos, irr::video::SColor(140, 251, 191, 36));
 	}
 
-	DrawShadowText(numFont, dInfo.strLP[0], Resize(330, 11, 629, 29), Resize(0, 1, 2, 0), skin::DUELFIELD_LP_1_VAL, 0xff000000, true, true);
-	DrawShadowText(numFont, dInfo.strLP[1], Resize(691, 11, 990, 29), Resize(0, 1, 2, 0), skin::DUELFIELD_LP_2_VAL, 0xff000000, true, true);
+	// LP Numbers (Blue left, Coral-Red right)
+	DrawShadowText(numFont, dInfo.strLP[0], Resize(326, 6, 416, 29), Resize(0, 1, 2, 0), irr::video::SColor(255, 72, 206, 255), 0xff000000, false, true);
+	{
+		const irr::core::ustring lp2u(dInfo.strLP[1]);
+		auto lp2Dim = numFont->getDimensionustring(lp2u);
+		auto lp2R = Resize(912, 6, 1002, 29);
+		lp2R.UpperLeftCorner.X = lp2R.LowerRightCorner.X - lp2Dim.Width;
+		DrawShadowText(numFont, dInfo.strLP[1], lp2R, Resize(0, 1, 2, 0), irr::video::SColor(255, 251, 95, 130), 0xff000000, false, true);
+	}
 
-	irr::core::recti p1size = Resize(335, 31, 629, 50);
-	irr::core::recti p2size = Resize(986, 31, 986, 50);
+	// Player Names beside LP
+	irr::core::recti p1size = Resize(422, 9, 614, 29);
+	irr::core::recti p2size = Resize(906, 9, 906, 29);
 	{
 		int i = 0;
 		for (const auto& player : self) {
 			if (i++ == dInfo.current_player[0])
-				textFont->drawustring(player, p1size, 0xffffffff, false, false, 0);
+				textFont->drawustring(player, p1size, 0xffffffff, false, true, 0);
 			else
-				textFont->drawustring(player, p1size, 0xff808080, false, false, 0);
-			p1size += irr::core::vector2di{ 0, p1size.getHeight() + ResizeY(4) };
+				textFont->drawustring(player, p1size, 0xff94a3b8, false, true, 0);
+			p1size += irr::core::vector2di{ 0, p1size.getHeight() + ResizeY(2) };
 		}
 		i = 0;
 		const auto basecorner = p2size.UpperLeftCorner.X;
@@ -606,18 +639,15 @@ void Game::DrawMisc() {
 			auto cld = textFont->getDimensionustring(utext);
 			p2size.UpperLeftCorner.X = basecorner - cld.Width;
 			if (i++ == dInfo.current_player[1])
-				textFont->drawustring(utext, p2size, 0xffffffff, false, false, 0);
+				textFont->drawustring(utext, p2size, 0xffffffff, false, true, 0);
 			else
-				textFont->drawustring(utext, p2size, 0xff808080, false, false, 0);
-			p2size += irr::core::vector2di{ 0, p2size.getHeight() + ResizeY(4) };
+				textFont->drawustring(utext, p2size, 0xff94a3b8, false, true, 0);
+			p2size += irr::core::vector2di{ 0, p2size.getHeight() + ResizeY(2) };
 		}
 	}
-	/*driver->draw2DRectangle(Resize(632, 10, 688, 30), 0x00000000, 0x00000000, 0xffffffff, 0xffffffff);
-	driver->draw2DRectangle(Resize(632, 30, 688, 50), 0xffffffff, 0xffffffff, 0x00000000, 0x00000000);*/
-	DrawShadowText(lpcFont, gDataManager->GetNumString(dInfo.turn), Resize(635, 5, 685, 40), Resize(0, 0, 2, 0), skin::DUELFIELD_TURN_COUNT_VAL, 0x80000000, true);
-#undef DRAWRECT
-#undef LPCOLOR
-#undef SKCOLOR
+	// Center Turn indicator ("TURNO X")
+	DrawShadowText(textFont, L"TURNO", Resize(622, 5, 706, 20), Resize(0, 1, 1, 0), irr::video::SColor(220, 148, 163, 184), 0xff000000, true, true);
+	DrawShadowText(numFont, gDataManager->GetNumString(dInfo.turn), Resize(622, 20, 706, 46), Resize(0, 1, 2, 0), irr::video::SColor(255, 248, 250, 252), 0xff000000, true, true);
 
 	ClientCard* pcard;
 	const size_t pzones[]{ dInfo.GetPzoneIndex(0), dInfo.GetPzoneIndex(1) };
@@ -864,6 +894,22 @@ void Game::DrawGUI() {
 			}
 			fu.guiFading->setRelativePosition(fu.fadingSize);
 			fit = fadingList.erase(fthis);
+		}
+	}
+	if((dInfo.isInDuel || is_building) && ((wCardImg && wCardImg->isVisible()) || (wInfos && wInfos->isVisible()))) {
+		irr::s32 leftW = 0;
+		if(wCardImg && wCardImg->isVisible())
+			leftW = std::max(leftW, wCardImg->getAbsolutePosition().LowerRightCorner.X);
+		if(wInfos && wInfos->isVisible())
+			leftW = std::max(leftW, wInfos->getAbsolutePosition().LowerRightCorner.X);
+		if(leftW > 0) {
+			const irr::s32 solidEnd = std::max<irr::s32>(0, leftW - Scale(12));
+			const irr::s32 fadeEnd = leftW + Scale(28);
+			const irr::video::SColor cLeft(232, 7, 11, 22);
+			const irr::video::SColor cMid(210, 7, 11, 22);
+			const irr::video::SColor cZero(0, 7, 11, 22);
+			driver->draw2DRectangle(irr::core::recti(0, 0, solidEnd, window_size.Height), cLeft, cMid, cLeft, cMid);
+			driver->draw2DRectangle(irr::core::recti(solidEnd, 0, fadeEnd, window_size.Height), cMid, cZero, cMid, cZero);
 		}
 	}
 	env->drawAll();

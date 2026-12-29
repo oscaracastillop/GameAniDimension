@@ -2693,10 +2693,10 @@ void ClientField::ShowMenu(int flag, int x, int y) {
 		mainGame->wCmdMenu->setVisible(false);
 		return;
 	}
-	const int btnCmdW = mainGame->Scale(115);
-	const int btnCmdH = mainGame->Scale(30);
-	const int btnCmdGap = mainGame->Scale(8);
-	const int padMenu = mainGame->Scale(4);
+	const int btnCmdW = mainGame->Scale(150);
+	const int btnCmdH = mainGame->Scale(38);
+	const int btnCmdGap = mainGame->Scale(16);
+	const int padMenu = mainGame->Scale(8);
 	int height = padMenu;
 	auto increase = btnCmdH + btnCmdGap;
 	if(flag & COMMAND_ACTIVATE) {

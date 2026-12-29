@@ -819,8 +819,9 @@ void Game::Initialize() {
 	PopulateAdventureModeWindow();
 
 	//img
-	wCardImg = env->addStaticText(L"", Scale(1, 1, 1 + CARD_IMG_WRAPPER_WIDTH, 1 + CARD_IMG_WRAPPER_HEIGHT), false, false, 0, -1, true);
-	wCardImg->setBackgroundColor(irr::video::SColor(245, 11, 15, 25));
+	wCardImg = env->addStaticText(L"", Scale(1, 1, 1 + CARD_IMG_WRAPPER_WIDTH, 1 + CARD_IMG_WRAPPER_HEIGHT), false, false, 0, -1, false);
+	wCardImg->setDrawBackground(false);
+	wCardImg->setDrawBorder(false);
 	wCardImg->setVisible(false);
 	imgCard = AlignElementWithParent(env->addImage(Scale(10, 9, 10 + CARD_IMG_WIDTH, 9 + CARD_IMG_HEIGHT), wCardImg));
 	imgCard->setImage(imageManager.tCover[0]);
@@ -1077,6 +1078,7 @@ void Game::Initialize() {
 	//cmd menu
 	wCmdMenu = env->addWindow(Scale(10, 10, 110, 179), false, L"");
 	wCmdMenu->setDrawTitlebar(false);
+	wCmdMenu->setDrawBackground(false);
 	wCmdMenu->setVisible(false);
 	wCmdMenu->getCloseButton()->setVisible(false);
 	btnActivate = env->addButton(Scale(1, 1, 99, 21), wCmdMenu, BUTTON_CMD_ACTIVATE, gDataManager->GetSysString(1150).data());
@@ -10821,14 +10823,14 @@ void Game::ResolveMailboxRow(int r, bool claim) {
 void Game::PopulateTabSettingsWindow() {
 	//tab
 	infosExpanded = 0;
-	wInfos = AlignElementWithParent(irr::gui::CGUICustomTabControl::addCustomTabControl(env, Scale(1, 275, 301, 639), 0, true));
+	wInfos = AlignElementWithParent(irr::gui::CGUICustomTabControl::addCustomTabControl(env, Scale(1, 275, 301, 639), 0, false, false));
 	wInfos->setVisible(false);
 	//info
 	{
 		irr::gui::IGUITab* tabInfo = wInfos->addTab(gDataManager->GetSysString(1270).data());
 		defaultStrings.emplace_back(tabInfo, 1270);
 		{
-			auto name = irr::gui::CGUICustomText::addCustomText(L"", true, env, tabInfo, -1, Scale(10, 10, 287, 32));
+			auto name = irr::gui::CGUICustomText::addCustomText(L"", false, env, tabInfo, -1, Scale(10, 10, 287, 32));
 			name->setTextAlignment(irr::gui::EGUIA_CENTER, irr::gui::EGUIA_CENTER);
 			name->setTextAutoScrolling(irr::gui::CGUICustomText::LEFT_TO_RIGHT_BOUNCING, 0, 1.0f, 0, 120, 300);
 			stName = name;
@@ -12267,10 +12269,6 @@ bool Game::MainLoop() {
 					}
 				}
 			};
-			if(wCardImg && wCardImg->isVisible())
-				drawNeon(wCardImg, irr::video::SColor(220, 56, 189, 248));
-			if(wInfos && wInfos->isVisible())
-				drawNeon(wInfos, irr::video::SColor(180, 56, 189, 248));
 			if(wFTSelect && wFTSelect->isVisible()) {
 				drawNeon(wFTSelect, irr::video::SColor(220, 56, 189, 248));
 				if(btnFirst && btnFirst->isVisible())
@@ -12514,7 +12512,8 @@ bool Game::ApplySkin(const epro::path_string& skinname, bool reload, bool firstr
 	static epro::path_string prev_skin = EPRO_TEXT("");
 	bool applied = true;
 	auto reapply_colors = [&] () {
-		wCardImg->setBackgroundColor(irr::video::SColor(245, 11, 15, 25));
+		wCardImg->setDrawBackground(false);
+		wCardImg->setDrawBorder(false);
 		stInfo->setOverrideColor(skin::CARDINFO_TYPES_COLOR_VAL);
 		stDataInfo->setOverrideColor(skin::CARDINFO_STATS_COLOR_VAL);
 		stSetName->setOverrideColor(skin::CARDINFO_ARCHETYPE_TEXT_COLOR_VAL);
