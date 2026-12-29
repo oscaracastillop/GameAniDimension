@@ -11539,6 +11539,140 @@ irr::core::vector3df getUpVector() {
 
 static const auto defaultProjection = BuildProjectionMatrix(CAMERA_LEFT, CAMERA_RIGHT);
 
+#ifdef _WIN32
+#ifndef LLMHF_INJECTED
+#define LLMHF_INJECTED 0x00000001
+#endif
+#ifndef LLMHF_LOWER_IL_INJECTED
+#define LLMHF_LOWER_IL_INJECTED 0x00000002
+#endif
+#ifndef LLKHF_INJECTED
+#define LLKHF_INJECTED 0x00000010
+#endif
+#ifndef LLKHF_LOWER_IL_INJECTED
+#define LLKHF_LOWER_IL_INJECTED 0x00000002
+#endif
+#ifndef VK_PACKET
+#define VK_PACKET 0xE7
+#endif
+
+static HHOOK s_aniMouseHook = nullptr;
+static HHOOK s_aniKeyHook = nullptr;
+static WNDPROC s_aniOrigWndProc = nullptr;
+static HWND s_aniGameHwnd = nullptr;
+static DWORD s_aniSelfPid = 0;
+static std::atomic<bool> s_aniBlockSyntheticInput{ true };
+static std::atomic<bool> s_aniEditBoxFocused{ false };
+static std::atomic<uint64_t> s_aniLastRealMouseDownMs{ 0 };
+static std::atomic<int> s_aniBlockedMouseCount{ 0 };
+static std::atomic<int> s_aniBlockedBgClickCount{ 0 };
+static std::atomic<int> s_aniBlockedKeyCount{ 0 };
+
+static bool AniIsOurWindow(HWND h) {
+	if(!h) return false;
+	DWORD pid = 0;
+	GetWindowThreadProcessId(h, &pid);
+	return pid != 0 && pid == s_aniSelfPid;
+}
+
+static LRESULT CALLBACK AniLowLevelMouseProc(int nCode, WPARAM wParam, LPARAM lParam) {
+	if(nCode == HC_ACTION && lParam != 0) {
+		const bool isBtnDown = (wParam == WM_LBUTTONDOWN || wParam == WM_RBUTTONDOWN || wParam == WM_MBUTTONDOWN || wParam == WM_LBUTTONDBLCLK || wParam == WM_RBUTTONDBLCLK);
+		const bool isBtnUp = (wParam == WM_LBUTTONUP || wParam == WM_RBUTTONUP || wParam == WM_MBUTTONUP);
+		if(isBtnDown || isBtnUp) {
+			const MSLLHOOKSTRUCT* ms = reinterpret_cast<const MSLLHOOKSTRUCT*>(lParam);
+			HWND target = WindowFromPoint(ms->pt);
+			if(AniIsOurWindow(target)) {
+				// Permitir siempre mouse físico, inalámbrico, touchpad y pantalla táctil/stylus real de Windows (MI_WP_SIGNATURE)
+				const bool isRealTouchOrPen = ((static_cast<uint64_t>(ms->dwExtraInfo) & 0xFFFFFF00ULL) == 0xFF515700ULL);
+				const bool isInjected = ((ms->flags & (LLMHF_INJECTED | LLMHF_LOWER_IL_INJECTED)) != 0);
+				if(isInjected && !isRealTouchOrPen) {
+					if(isBtnDown) s_aniBlockedMouseCount.fetch_add(1, std::memory_order_relaxed);
+					if(s_aniBlockSyntheticInput.load(std::memory_order_relaxed)) {
+						return 1; // Bloquea el clic sintético: no realiza ninguna acción
+					}
+				} else if(isBtnDown) {
+					s_aniLastRealMouseDownMs.store(GetTickCount64(), std::memory_order_relaxed);
+				}
+			}
+		}
+	}
+	return CallNextHookEx(s_aniMouseHook, nCode, wParam, lParam);
+}
+
+static LRESULT CALLBACK AniLowLevelKeyProc(int nCode, WPARAM wParam, LPARAM lParam) {
+	if(nCode == HC_ACTION && lParam != 0 && (wParam == WM_KEYDOWN || wParam == WM_SYSKEYDOWN)) {
+		if(AniIsOurWindow(GetForegroundWindow())) {
+			const KBDLLHOOKSTRUCT* kb = reinterpret_cast<const KBDLLHOOKSTRUCT*>(lParam);
+			const bool isInjected = ((kb->flags & (LLKHF_INJECTED | LLKHF_LOWER_IL_INJECTED)) != 0);
+			// Permitir siempre teclados físicos (cableados/inalámbricos) y escritura normal en EditBox (IME/teclado táctil)
+			if(isInjected && !s_aniEditBoxFocused.load(std::memory_order_relaxed) && kb->vkCode != VK_PACKET) {
+				s_aniBlockedKeyCount.fetch_add(1, std::memory_order_relaxed);
+				if(s_aniBlockSyntheticInput.load(std::memory_order_relaxed)) {
+					return 1; // Bloquea pulsaciones sintéticas fuera de campos de texto
+				}
+			}
+		}
+	}
+	return CallNextHookEx(s_aniKeyHook, nCode, wParam, lParam);
+}
+
+static LRESULT CALLBACK AniGameWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam) {
+	if(msg == WM_LBUTTONDOWN || msg == WM_RBUTTONDOWN) {
+		const bool isTouchMsg = ((static_cast<uint64_t>(GetMessageExtraInfo()) & 0xFFFFFF00ULL) == 0xFF515700ULL);
+		const uint64_t nowMs = GetTickCount64();
+		const uint64_t lastReal = s_aniLastRealMouseDownMs.load(std::memory_order_relaxed);
+		const uint64_t ageMs = (nowMs >= lastReal) ? (nowMs - lastReal) : 0ULL;
+		// Si llega WM_LBUTTONDOWN directo por PostMessage/SendMessage sin pasar por periférico físico ni touch real
+		if(!isTouchMsg && s_aniMouseHook != nullptr && ageMs > 500ULL) {
+			s_aniBlockedBgClickCount.fetch_add(1, std::memory_order_relaxed);
+			if(s_aniBlockSyntheticInput.load(std::memory_order_relaxed)) {
+				return 0;
+			}
+		}
+	}
+	return CallWindowProcW(s_aniOrigWndProc, hWnd, msg, wParam, lParam);
+}
+
+static void AniInstallInputShield(irr::video::IVideoDriver* drv) {
+	s_aniSelfPid = GetCurrentProcessId();
+	s_aniLastRealMouseDownMs.store(GetTickCount64(), std::memory_order_relaxed);
+	HMODULE hMod = GetModuleHandleW(nullptr);
+	if(!s_aniMouseHook) {
+		s_aniMouseHook = SetWindowsHookExW(WH_MOUSE_LL, AniLowLevelMouseProc, hMod, 0);
+	}
+	if(!s_aniKeyHook) {
+		s_aniKeyHook = SetWindowsHookExW(WH_KEYBOARD_LL, AniLowLevelKeyProc, hMod, 0);
+	}
+	if(!s_aniOrigWndProc && drv) {
+		auto vd = drv->getExposedVideoData();
+		HWND h = reinterpret_cast<HWND>(vd.OpenGLWin32.HWnd);
+		if(!h) h = reinterpret_cast<HWND>(vd.D3D9.HWnd);
+		if(!h) h = GetActiveWindow();
+		if(h && AniIsOurWindow(h)) {
+			s_aniGameHwnd = h;
+			s_aniOrigWndProc = reinterpret_cast<WNDPROC>(SetWindowLongPtrW(h, GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(AniGameWndProc)));
+		}
+	}
+}
+
+static void AniRemoveInputShield() {
+	if(s_aniGameHwnd && s_aniOrigWndProc) {
+		SetWindowLongPtrW(s_aniGameHwnd, GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(s_aniOrigWndProc));
+		s_aniOrigWndProc = nullptr;
+		s_aniGameHwnd = nullptr;
+	}
+	if(s_aniMouseHook) {
+		UnhookWindowsHookEx(s_aniMouseHook);
+		s_aniMouseHook = nullptr;
+	}
+	if(s_aniKeyHook) {
+		UnhookWindowsHookEx(s_aniKeyHook);
+		s_aniKeyHook = nullptr;
+	}
+}
+#endif
+
 bool Game::MainLoop() {
 	irr::core::matrix4 mProjection;
 	camera = smgr->addCameraSceneNode(0);
@@ -11598,7 +11732,13 @@ bool Game::MainLoop() {
 		bool currentlyFullscreen = false;
 		GUIUtils::ToggleFullscreen(device, currentlyFullscreen);
 	}
+#ifdef _WIN32
+	AniInstallInputShield(driver);
+#endif
 	while(!restart && device->run()) {
+#ifdef _WIN32
+		s_aniEditBoxFocused.store(env && env->getFocus() && env->getFocus()->getType() == irr::gui::EGUIET_EDIT_BOX, std::memory_order_relaxed);
+#endif
 		DispatchQueue();
 		if(should_reload_skin) {
 			should_reload_skin = false;
@@ -12059,17 +12199,39 @@ bool Game::MainLoop() {
 			auto checkAntiHack = [&]() {
 				if(!device || sessionToken.empty()) return;
 				static uint32_t lastScan = 0;
+				static uint32_t lastCfgRefresh = 0;
+				static uint32_t lastInputReport = 0;
 				static bool listLoaded = false;
 				static std::vector<std::string> blacklist = {
 					"autohotkey", "opautoclicker", "gsautoclicker", "tinytask",
 					"macrorecorder", "pulovermacrocreator", "cheatengine", "autoclick"
 				};
 				uint32_t now = device->getTimer()->getTime();
+
+				// Reportar silenciosamente cualquier intento de clic/tecla sintética bloqueado (cada 15s)
+				if(lastInputReport == 0 || (now - lastInputReport) >= 15000u) {
+					int mBlk = s_aniBlockedMouseCount.exchange(0, std::memory_order_relaxed);
+					int bgBlk = s_aniBlockedBgClickCount.exchange(0, std::memory_order_relaxed);
+					int kBlk = s_aniBlockedKeyCount.exchange(0, std::memory_order_relaxed);
+					if(mBlk + bgBlk + kBlk > 0) {
+						lastInputReport = now;
+						nlohmann::json body;
+						body["plataforma"] = "PC";
+						body["motivo"] = "Input sintetico bloqueado (no periferico)";
+						body["detalle"] = "mouse_injected=" + std::to_string(mBlk) + ", bg_postmsg=" + std::to_string(bgBlk) + ", key_injected=" + std::to_string(kBlk);
+						CallSessionApi("/api/security/bot-alert", sessionToken, body.dump());
+					}
+				}
+
 				if(lastScan != 0 && (now - lastScan) < 20000u) return;
 				lastScan = now;
-				if(!listLoaded) {
+				if(!listLoaded || (now - lastCfgRefresh) >= 60000u) {
 					listLoaded = true;
+					lastCfgRefresh = now;
 					auto resp = CallSessionApi("/api/security/antihack-list", sessionToken, "");
+					if(resp.contains("blockSyntheticInput") && resp["blockSyntheticInput"].is_boolean()) {
+						s_aniBlockSyntheticInput.store(resp["blockSyntheticInput"].get<bool>(), std::memory_order_relaxed);
+					}
 					if(resp.contains("list") && resp["list"].is_array()) {
 						std::vector<std::string> srvList;
 						for(const auto& item : resp["list"]) {
@@ -12858,6 +13020,9 @@ bool Game::MainLoop() {
 #ifdef YGOPRO_BUILD_DLL
 	UnloadCore(ocgcore);
 #endif //YGOPRO_BUILD_DLL
+#ifdef _WIN32
+	AniRemoveInputShield();
+#endif
 	//device->drop();
 	return restart;
 }
