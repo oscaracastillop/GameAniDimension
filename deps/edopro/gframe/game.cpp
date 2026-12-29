@@ -10021,7 +10021,7 @@ void Game::AnnounceRoomWhatsApp() {
 	std::string modo = teamFmt + " | " + matchFmt;
 	std::string tiempo = extractField(r1, L"Tiempo L\u00EDmite:", epro::format(L"{}s", dInfo.time_limit));
 	std::string lp = extractField(r2, L"Puntos de Vida Iniciales:", L"8000");
-	std::string tipo = currentRoomIsRanked ? "Ranked (Con EXP/SS)" : "Amistoso (Sin premios)";
+	std::string tipo = currentRoomIsSinLimite ? "Duelo Sin L\xC3\xADmite (Sin premios)" : (currentRoomIsRanked ? "Ranked (Con EXP/SS)" : "Amistoso (Sin premios)");
 	bool tienePass = (ebServerPass && !std::wstring(ebServerPass->getText()).empty());
 	nlohmann::json body = {
 		{"tipo", tipo},

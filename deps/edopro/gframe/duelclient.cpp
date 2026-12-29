@@ -988,7 +988,7 @@ void DuelClient::HandleSTOCPacketLanAsync(const std::vector<uint8_t>& data) {
 			mainGame->chkHostPrepReady[i]->setRelativePosition(mainGame->Scale<irr::s32>(892, y + 40, 916, y + 64));
 		}
 		str += epro::format(L"Tipo: {}\nNivel Rival: {} - {}",
-			mainGame->currentRoomIsRanked ? L"Ranked (Con EXP/SS)" : L"Amistoso (Sin premios)",
+			mainGame->currentRoomIsSinLimite ? L"Duelo Sin L\u00EDmite (Sin premios)" : (mainGame->currentRoomIsRanked ? L"Ranked (Con EXP/SS)" : L"Amistoso (Sin premios)"),
 			mainGame->currentRoomMinLv, mainGame->currentRoomMaxLv);
 		if(!strR.empty()) strCol2 += strR;
 		std::wstring strCol3 = !strL.empty() ? (L"Filtros de Cartas:\n" + strL) : L"Filtros de Cartas:\nSin restricciones de tipo";
