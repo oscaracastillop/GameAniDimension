@@ -924,24 +924,6 @@ void Game::DrawGUI() {
 			driver->draw2DRectangle(irr::core::recti(solidEnd, 0, fadeEnd, window_size.Height), cMid, cZero, cMid, cZero);
 		}
 	}
-	if(!dInfo.isInDuel && !is_building && wMainMenu && wMainMenu->isVisible() && wLobbyAvatarPanel && wLobbyAvatarPanel->isVisible()) {
-		if(imgLobbyAvatarBg && imgLobbyAvatarBg->getImage()) {
-			auto* bgTex = imgLobbyAvatarBg->getImage();
-			auto dsz = bgTex->getOriginalSize();
-			if(dsz.Width > 0 && dsz.Height > 0) {
-				imageManager.draw2DImageFilterScaled(bgTex, imgLobbyAvatarBg->getAbsolutePosition(),
-					irr::core::recti(0, 0, dsz.Width, dsz.Height), nullptr, nullptr, true);
-			}
-		}
-		if(imgLobbyAvatar && imgLobbyAvatar->getImage()) {
-			auto* avTex = imgLobbyAvatar->getImage();
-			auto asz = avTex->getOriginalSize();
-			if(asz.Width > 0 && asz.Height > 0) {
-				imageManager.draw2DImageFilterScaled(avTex, imgLobbyAvatar->getAbsolutePosition(),
-					irr::core::recti(0, 0, asz.Width, asz.Height), nullptr, nullptr, true);
-			}
-		}
-	}
 	env->drawAll();
 }
 void Game::DrawSpec() {
