@@ -4454,7 +4454,7 @@ void Game::SubmitLogin() {
 		nlohmann::json bodyJson = {
 			{ "login", loginStr },
 			{ "password", passStr },
-			{ "plataforma", plataforma }, { "clientVersion", "1.0.10" }
+			{ "plataforma", plataforma }, { "clientVersion", "1.0.9" }
 		};
 		std::string payload = bodyJson.dump();
 		std::vector<std::string> endpoints;
@@ -9670,6 +9670,11 @@ void Game::OpenProfileInfo() {
 				BufferIO::DecodeUTF8(SafeJsonStr(u, "EstadoCuenta", "ACTIVO")),
 				BufferIO::DecodeUTF8(SafeJsonStr(u, "Nombre", "-")),
 				BufferIO::DecodeUTF8(SafeJsonStr(u, "PaisNombre", "Global")),
+				BufferIO::DecodeUTF8(SafeJsonStr(u, "Correo", "-")),
+				fCreacion, ss, cd, cond, decks, avas
+			).c_str());
+		}
+		if(stProfLvlText) {
 			stProfLvlText->setText(epro::format(
 				L"Nivel de Duelista: Nv. {} / 300 ({:.1f}%)\nEXP: {} / {}  \u2022  Acumulada: {} EXP",
 				lvl, pctLvl, expIn, expUp, expTot
@@ -12168,7 +12173,6 @@ bool Game::MainLoop() {
 				drawNeon(btnLobbyStore, irr::video::SColor(200, 52, 211, 153));
 				drawNeon(btnLobbyEvents, irr::video::SColor(200, 251, 191, 36));
 				drawNeon(btnLobbyDeck, irr::video::SColor(200, 56, 189, 248));
-				drawNeon(btnLobbyUnlimitedDeck, irr::video::SColor(220, 232, 121, 249));
 				drawNeon(btnLobbyQuickDuel, irr::video::SColor(220, 251, 191, 36));
 
 				if(wLobbyPlayerCard && wLobbyPlayerCard->isVisible() && stLobbyExpTrack) {
