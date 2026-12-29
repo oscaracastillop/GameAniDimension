@@ -59,7 +59,18 @@ void DeckBuilder::Initialize(bool refresh) {
 	mainGame->wInfos->setVisible(true);
 	mainGame->wCardImg->setVisible(true);
 	mainGame->wDeckEdit->setVisible(true);
-	if(mainGame->btnSellCard) mainGame->btnSellCard->setVisible(true);
+	if(mainGame->btnSellCard) mainGame->btnSellCard->setVisible(!mainGame->isUnlimitedDeckMode);
+	if(mainGame->btnSaveDeckAs) mainGame->btnSaveDeckAs->setVisible(!mainGame->isUnlimitedDeckMode);
+	if(mainGame->btnDeleteDeck) mainGame->btnDeleteDeck->setVisible(!mainGame->isUnlimitedDeckMode);
+	if(mainGame->btnRenameDeck) mainGame->btnRenameDeck->setVisible(!mainGame->isUnlimitedDeckMode);
+	if(mainGame->btnSetActiveDeck) mainGame->btnSetActiveDeck->setVisible(!mainGame->isUnlimitedDeckMode);
+	if(mainGame->isUnlimitedDeckMode && mainGame->cbDBDecks) {
+		mainGame->cbDBDecks->clear();
+		mainGame->cbDBDecks->addItem(mainGame->unlimitedDeckName.c_str());
+		mainGame->cbDBDecks->setSelected(0);
+		Deck tmp = mainGame->unlimitedDeck;
+		SetCurrentDeck(std::move(tmp));
+	}
 	mainGame->wFilter->setVisible(true);
 	mainGame->wSort->setVisible(true);
 	mainGame->btnLeaveGame->setVisible(true);
@@ -102,6 +113,13 @@ void DeckBuilder::Terminate(bool showmenu) {
 	}
 	mainGame->wDeckEdit->setVisible(false);
 	if(mainGame->btnSellCard) mainGame->btnSellCard->setVisible(false);
+	if(mainGame->isUnlimitedDeckMode) {
+		mainGame->isUnlimitedDeckMode = false;
+		if(mainGame->btnSaveDeckAs) mainGame->btnSaveDeckAs->setVisible(true);
+		if(mainGame->btnDeleteDeck) mainGame->btnDeleteDeck->setVisible(true);
+		if(mainGame->btnRenameDeck) mainGame->btnRenameDeck->setVisible(true);
+		if(mainGame->btnSetActiveDeck) mainGame->btnSetActiveDeck->setVisible(true);
+	}
 	mainGame->wCategories->setVisible(false);
 	mainGame->wFilter->setVisible(false);
 	mainGame->wSort->setVisible(false);
@@ -129,6 +147,11 @@ void DeckBuilder::Terminate(bool showmenu) {
 	gGameConfig->lastlflist = gdeckManager->_lfList[mainGame->cbDBLFList->getSelected()].hash;
 }
 bool DeckBuilder::SetCurrentDeckFromFile(epro::path_stringview file, bool separated, RITUAL_LOCATION rituals_in_extra) {
+	if(mainGame->isLoggedIn && mainGame->currentRoomIsSinLimite) {
+		Deck tmp = mainGame->unlimitedDeck;
+		SetCurrentDeck(std::move(tmp));
+		return true;
+	}
 	if(mainGame->isLoggedIn) {
 		std::wstring targetName = Utils::ToUnicodeIfNeeded(file);
 		std::lock_guard<epro::mutex> lk(mainGame->inventoryMutex);
@@ -282,7 +305,15 @@ bool DeckBuilder::OnEvent(const irr::SEvent& event) {
 				if(mainGame->isLoggedIn) {
 					if(sel >= 0) {
 						std::wstring errOut;
-						if(mainGame->SaveUserDeckToServer(sel + 1, mainGame->cbDBDecks->getItem(sel), current_deck, errOut)) {
+						if(mainGame->isUnlimitedDeckMode) {
+							if(mainGame->SaveUnlimitedDeckToServer(current_deck, errOut)) {
+								mainGame->stACMessage->setText(L"Deck Sin L\u00EDmite guardado.");
+								mainGame->PopupElement(mainGame->wACMessage, 30);
+							} else {
+								mainGame->stACMessage->setText(errOut.c_str());
+								mainGame->PopupElement(mainGame->wACMessage, 50);
+							}
+						} else if(mainGame->SaveUserDeckToServer(sel + 1, mainGame->cbDBDecks->getItem(sel), current_deck, errOut)) {
 							mainGame->stACMessage->setText(gDataManager->GetSysString(1335).data());
 							mainGame->PopupElement(mainGame->wACMessage, 20);
 						} else {
@@ -1180,7 +1211,7 @@ void DeckBuilder::FilterCards(bool force_refresh) {
 		int trycode = BufferIO::GetVal(term_.data());
 		const CardDataC* data = nullptr;
 		if(trycode && (data = gDataManager->GetCardData(trycode))) {
-			if(!mainGame->isLoggedIn || mainGame->cardInventory[data->code] > 0)
+			if(!mainGame->isLoggedIn || mainGame->isUnlimitedDeckMode || mainGame->cardInventory[data->code] > 0)
 				searched_terms[term_] = { data };
 			continue;
 		}
@@ -1227,7 +1258,7 @@ void DeckBuilder::FilterCards(bool force_refresh) {
 			continue;
 		std::vector<const CardDataC*> searchterm_results;
 		for(const auto& card : gDataManager->cards) {
-			if(mainGame->isLoggedIn) {
+			if(mainGame->isLoggedIn && !mainGame->isUnlimitedDeckMode) {
 				auto invIt = mainGame->cardInventory.find(card.first);
 				if(invIt == mainGame->cardInventory.end() || invIt->second <= 0)
 					continue;
@@ -1749,7 +1780,7 @@ bool DeckBuilder::check_limit(const CardDataC* pointer) {
 	auto it = filterList->GetLimitationIterator(pointer);
 	if(it != endit)
 		limit = it->second;
-	if(mainGame->isLoggedIn) {
+	if(mainGame->isLoggedIn && !mainGame->isUnlimitedDeckMode) {
 		auto invIt = mainGame->cardInventory.find(pointer->code);
 		int owned = (invIt != mainGame->cardInventory.end()) ? invIt->second : 0;
 		limit = std::min(limit, owned);

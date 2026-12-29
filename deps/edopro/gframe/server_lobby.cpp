@@ -288,11 +288,19 @@ bool ServerLobby::JoinServer(bool host) {
 		auto room = static_cast<RoomInfo*>(mainGame->roomListTable->getCellData(mainGame->roomListTable->getSelected(), 1));
 		if(!room)
 			return false;
-		// Parsear [RANKED|Nv.X-Y] o [AMISTOSO|Nv.X-Y] de room->description
-		bool isRanked = true;
-		int minLv = 1, maxLv = 300;
+		// Parsear [RANKED|Nv.X-Y], [AMISTOSO|Nv.X-Y] o [SIN_LIMITE|Nv.X-Y] de room->description
 		const std::wstring& desc = room->description;
+		bool isSinLimite = (desc.find(L"[SIN_LIMITE") != std::wstring::npos);
+		bool isRanked = !isSinLimite;
+		int minLv = 1, maxLv = 300;
 		if(desc.find(L"[AMISTOSO") != std::wstring::npos) isRanked = false;
+		if(isSinLimite) {
+			mainGame->LoadUnlimitedDeckFromServer();
+			if(!mainGame->hasUnlimitedDeck) {
+				mainGame->PopupMessage(L"Esta sala es Duelo Sin L\u00EDmite. Primero arma y guarda tu Deck Sin L\u00EDmite desde el Lobby.");
+				return false;
+			}
+		}
 		auto nvPos = desc.find(L"|Nv.");
 		if(nvPos != std::wstring::npos) {
 			try {
@@ -309,6 +317,7 @@ bool ServerLobby::JoinServer(bool host) {
 			mainGame->PopupMessage(epro::format(L"Esta sala requiere Nivel entre {} y {} (tu nivel actual: {}).", minLv, maxLv, mainGame->playerLevel));
 			return false;
 		}
+		mainGame->currentRoomIsSinLimite = isSinLimite;
 		mainGame->currentRoomIsRanked = isRanked;
 		mainGame->currentRoomMinLv = minLv;
 		mainGame->currentRoomMaxLv = maxLv;
