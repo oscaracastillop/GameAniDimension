@@ -529,21 +529,20 @@ void Game::DrawMisc() {
 	const auto& self = dInfo.isTeam1 ? dInfo.selfnames : dInfo.opponames;
 	const auto& oppo = dInfo.isTeam1 ? dInfo.opponames : dInfo.selfnames;
 	const bool isP1Turn = ((dInfo.turn % 2 && dInfo.isFirst) || (!(dInfo.turn % 2) && !dInfo.isFirst));
-	const irr::s32 extraNamesH = static_cast<irr::s32>(20 * std::max<size_t>(0, std::max(self.size(), oppo.size()) - 1));
-	const auto headerRect = Resize(318, 2, 1010, 50 + extraNamesH);
+	const auto headerRect = Resize(318, 2, 1010, 50);
 	driver->draw2DRectangle(headerRect,
 		irr::video::SColor(225, 9, 14, 28), irr::video::SColor(225, 9, 14, 28),
 		irr::video::SColor(185, 9, 14, 28), irr::video::SColor(185, 9, 14, 28));
 	// Active turn player subtle highlight + top accent bar
 	if(isP1Turn) {
-		driver->draw2DRectangle(irr::video::SColor(38, 56, 189, 248), Resize(318, 2, 620, 49 + extraNamesH));
+		driver->draw2DRectangle(irr::video::SColor(38, 56, 189, 248), Resize(318, 2, 620, 49));
 		driver->draw2DRectangle(irr::video::SColor(255, 56, 189, 248), Resize(318, 2, 620, 4));
 	} else {
-		driver->draw2DRectangle(irr::video::SColor(38, 244, 63, 94), Resize(708, 2, 1010, 49 + extraNamesH));
+		driver->draw2DRectangle(irr::video::SColor(38, 244, 63, 94), Resize(708, 2, 1010, 49));
 		driver->draw2DRectangle(irr::video::SColor(255, 244, 63, 94), Resize(708, 2, 1010, 4));
 	}
 	// Subtle bottom separator & center turn dividers
-	driver->draw2DRectangle(irr::video::SColor(115, 56, 189, 248), Resize(318, 49 + extraNamesH, 1010, 50 + extraNamesH));
+	driver->draw2DRectangle(irr::video::SColor(115, 56, 189, 248), Resize(318, 49, 1010, 50));
 	driver->draw2DRectangle(irr::video::SColor(65, 148, 163, 184), Resize(620, 6, 621, 45));
 	driver->draw2DRectangle(irr::video::SColor(65, 148, 163, 184), Resize(708, 6, 709, 45));
 
@@ -620,29 +619,42 @@ void Game::DrawMisc() {
 		DrawShadowText(numFont, dInfo.strLP[1], lp2R, Resize(0, 1, 2, 0), irr::video::SColor(255, 251, 95, 130), 0xff000000, false, true);
 	}
 
-	// Player Names beside LP
-	irr::core::recti p1size = Resize(422, 9, 614, 29);
-	irr::core::recti p2size = Resize(906, 9, 906, 29);
+	// Player Names beside LP (same line for Tag/Parejas: leader first on each side, partner beside)
 	{
+		const irr::core::recti p1Area = Resize(422, 9, 616, 29);
+		const irr::core::ustring sep(L"  /  ");
+		const irr::s32 sepW = textFont->getDimensionustring(sep).Width;
+		irr::s32 curX = p1Area.UpperLeftCorner.X;
 		int i = 0;
 		for (const auto& player : self) {
-			if (i++ == dInfo.current_player[0])
-				textFont->drawustring(player, p1size, 0xffffffff, false, true, 0);
-			else
-				textFont->drawustring(player, p1size, 0xff94a3b8, false, true, 0);
-			p1size += irr::core::vector2di{ 0, p1size.getHeight() + ResizeY(2) };
-		}
-		i = 0;
-		const auto basecorner = p2size.UpperLeftCorner.X;
-		for (const auto& player : oppo) {
+			if (i > 0) {
+				irr::core::recti sr(curX, p1Area.UpperLeftCorner.Y, std::min(p1Area.LowerRightCorner.X, curX + sepW), p1Area.LowerRightCorner.Y);
+				textFont->drawustring(sep, sr, 0xff64748b, false, true, &p1Area);
+				curX += sepW;
+			}
 			const irr::core::ustring utext(player);
-			auto cld = textFont->getDimensionustring(utext);
-			p2size.UpperLeftCorner.X = basecorner - cld.Width;
-			if (i++ == dInfo.current_player[1])
-				textFont->drawustring(utext, p2size, 0xffffffff, false, true, 0);
-			else
-				textFont->drawustring(utext, p2size, 0xff94a3b8, false, true, 0);
-			p2size += irr::core::vector2di{ 0, p2size.getHeight() + ResizeY(2) };
+			const irr::s32 w = textFont->getDimensionustring(utext).Width;
+			irr::core::recti nr(curX, p1Area.UpperLeftCorner.Y, std::min(p1Area.LowerRightCorner.X, curX + w + 2), p1Area.LowerRightCorner.Y);
+			textFont->drawustring(utext, nr, (i == dInfo.current_player[0]) ? 0xffffffff : 0xff64748b, false, true, &p1Area);
+			curX += w;
+			++i;
+		}
+
+		const irr::core::recti p2Area = Resize(712, 9, 906, 29);
+		irr::s32 curRight = p2Area.LowerRightCorner.X;
+		i = 0;
+		for (const auto& player : oppo) {
+			if (i > 0) {
+				curRight -= sepW;
+				irr::core::recti sr(std::max(p2Area.UpperLeftCorner.X, curRight), p2Area.UpperLeftCorner.Y, curRight + sepW, p2Area.LowerRightCorner.Y);
+				textFont->drawustring(sep, sr, 0xff64748b, false, true, &p2Area);
+			}
+			const irr::core::ustring utext(player);
+			const irr::s32 w = textFont->getDimensionustring(utext).Width;
+			curRight -= w;
+			irr::core::recti nr(std::max(p2Area.UpperLeftCorner.X, curRight), p2Area.UpperLeftCorner.Y, curRight + w + 2, p2Area.LowerRightCorner.Y);
+			textFont->drawustring(utext, nr, (i == dInfo.current_player[1]) ? 0xffffffff : 0xff64748b, false, true, &p2Area);
+			++i;
 		}
 	}
 	// Center Turn indicator ("TURNO X")
@@ -910,6 +922,24 @@ void Game::DrawGUI() {
 			const irr::video::SColor cZero(0, 7, 11, 22);
 			driver->draw2DRectangle(irr::core::recti(0, 0, solidEnd, window_size.Height), cLeft, cMid, cLeft, cMid);
 			driver->draw2DRectangle(irr::core::recti(solidEnd, 0, fadeEnd, window_size.Height), cMid, cZero, cMid, cZero);
+		}
+	}
+	if(!dInfo.isInDuel && !is_building && wMainMenu && wMainMenu->isVisible() && wLobbyAvatarPanel && wLobbyAvatarPanel->isVisible()) {
+		if(imgLobbyAvatarBg && imgLobbyAvatarBg->getImage()) {
+			auto* bgTex = imgLobbyAvatarBg->getImage();
+			auto dsz = bgTex->getOriginalSize();
+			if(dsz.Width > 0 && dsz.Height > 0) {
+				imageManager.draw2DImageFilterScaled(bgTex, imgLobbyAvatarBg->getAbsolutePosition(),
+					irr::core::recti(0, 0, dsz.Width, dsz.Height), nullptr, nullptr, true);
+			}
+		}
+		if(imgLobbyAvatar && imgLobbyAvatar->getImage()) {
+			auto* avTex = imgLobbyAvatar->getImage();
+			auto asz = avTex->getOriginalSize();
+			if(asz.Width > 0 && asz.Height > 0) {
+				imageManager.draw2DImageFilterScaled(avTex, imgLobbyAvatar->getAbsolutePosition(),
+					irr::core::recti(0, 0, asz.Width, asz.Height), nullptr, nullptr, true);
+			}
 		}
 	}
 	env->drawAll();

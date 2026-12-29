@@ -493,10 +493,13 @@ void Game::Initialize() {
 		imgLobbyAvatarBase->setVisible(false);
 	}
 
-	wLobbyAvatarPanel = env->addStaticText(L"", irr::core::recti(0, 0, 260, 400), false, false, wMainMenu, -1, true);
-	wLobbyAvatarPanel->setBackgroundColor(irr::video::SColor(225, 8, 13, 26));
-	imgLobbyAvatarBg = env->addImage(irr::core::recti(2, 2, 258, 398), wLobbyAvatarPanel, -1, 0, true);
+	wLobbyAvatarPanel = env->addStaticText(L"", irr::core::recti(0, 0, 260, 400), false, false, wMainMenu, -1, false);
+	wLobbyAvatarPanel->setDrawBackground(false);
+	wLobbyAvatarPanel->setDrawBorder(false);
+	imgLobbyAvatarBg = env->addImage(irr::core::recti(0, 0, 260, 358), wLobbyAvatarPanel, -1, 0, true);
 	imgLobbyAvatarBg->setScaleImage(true);
+	imgLobbyAvatarBg->setUseAlphaChannel(true);
+	imgLobbyAvatarBg->setColor(irr::video::SColor(0, 255, 255, 255));
 	{
 		irr::video::ITexture* avBgTex = driver->getTexture("textures/loby_avatar.png");
 		if(!avBgTex) avBgTex = driver->getTexture("textures/lobby_avatar.png");
@@ -554,6 +557,7 @@ void Game::Initialize() {
 	imgLobbyAvatar = env->addImage(irr::core::recti(0, 0, 220, 300), wLobbyAvatarPanel, -1, 0, true);
 	imgLobbyAvatar->setScaleImage(true);
 	imgLobbyAvatar->setUseAlphaChannel(true);
+	imgLobbyAvatar->setColor(irr::video::SColor(0, 255, 255, 255));
 	if(auto defAv = LoadAvatarTexture("AVA-001.png"))
 		imgLobbyAvatar->setImage(defAv);
 
@@ -895,25 +899,29 @@ void Game::Initialize() {
 	wHand->getCloseButton()->setVisible(false);
 	wHand->setDraggable(false);
 	wHand->setDrawTitlebar(false);
+	wHand->setDrawBackground(false);
 	wHand->setVisible(false);
 	for(int i = 0; i < 3; ++i) {
 		auto dim = Scale(10 + 105 * i, 10, 105 + 105 * i, 144);
 		btnHand[i] = irr::gui::CGUIImageButton::addImageButton(env, dim, wHand, BUTTON_HAND1 + i);
+		btnHand[i]->setDrawBorder(false);
+		btnHand[i]->setUseAlphaChannel(true);
 		btnHand[i]->setImageSize(dim.getSize());
 		btnHand[i]->setImage(imageManager.tHand[i]);
 	}
 	//
-	wFTSelect = env->addWindow(Scale(550, 240, 780, 345), false, L"");
+	wFTSelect = env->addWindow(Scale(550, 240, 780, 350), false, L"");
 	wFTSelect->getCloseButton()->setVisible(false);
 	wFTSelect->setDraggable(false);
 	wFTSelect->setDrawTitlebar(false);
+	wFTSelect->setDrawBackground(false);
 	wFTSelect->setVisible(false);
-	btnFirst = env->addButton(Scale(12, 12, 218, 48), wFTSelect, BUTTON_FIRST, L"Ir primero");
+	btnFirst = env->addButton(Scale(12, 8, 218, 46), wFTSelect, BUTTON_FIRST, L"Ir primero");
 	defaultStrings.emplace_back(btnFirst, 100);
 	applyDuelBtnStyle(btnFirst);
 	btnFirst->setOverrideColor(irr::video::SColor(255, 56, 189, 248));
 	if(adventureSelectFont) btnFirst->setOverrideFont(adventureSelectFont);
-	btnSecond = env->addButton(Scale(12, 57, 218, 93), wFTSelect, BUTTON_SECOND, L"Ir segundo");
+	btnSecond = env->addButton(Scale(12, 60, 218, 98), wFTSelect, BUTTON_SECOND, L"Ir segundo");
 	defaultStrings.emplace_back(btnSecond, 101);
 	applyDuelBtnStyle(btnSecond);
 	btnSecond->setOverrideColor(irr::video::SColor(255, 56, 189, 248));
@@ -3704,9 +3712,11 @@ void Game::ResizeMainMenuScreen() {
 		wLobbyAvatarPanel->setRelativePosition(irr::core::recti(padX, contentY, padX + avBoxW, contentY + avBoxH));
 		wLobbyAvatarPanel->setVisible(true);
 	}
-	const int labelAreaH = Scale(38);
-	const int maxAvH = std::max(Scale(120), avBoxH - labelAreaH - Scale(16));
-	const int maxAvW = std::max(Scale(120), avBoxW - Scale(20));
+	const int labelAreaH = Scale(34);
+	const int labelGap = Scale(6);
+	const int frameH = std::max(Scale(140), avBoxH - labelAreaH - labelGap);
+	const int maxAvH = std::max(Scale(100), (int)(frameH * 0.78f));
+	const int maxAvW = std::max(Scale(100), (int)(avBoxW * 0.74f));
 	int avH = maxAvH;
 	int avW = (int)(avH * 0.72f);
 	if(imgLobbyAvatar && imgLobbyAvatar->getImage()) {
@@ -3719,19 +3729,19 @@ void Game::ResizeMainMenuScreen() {
 		avW = maxAvW;
 	}
 	const int avX = (avBoxW - avW) / 2;
-	const int avY = Scale(10) + std::max(0, (maxAvH - avH) / 2);
+	const int avY = (frameH - avH) / 2;
 	if(imgLobbyAvatarBg) {
-		imgLobbyAvatarBg->setRelativePosition(irr::core::recti(Scale(2), Scale(2), avBoxW - Scale(2), avBoxH - Scale(2)));
+		imgLobbyAvatarBg->setRelativePosition(irr::core::recti(0, 0, avBoxW, frameH));
 		if(wLobbyAvatarPanel) wLobbyAvatarPanel->sendToBack(imgLobbyAvatarBg);
 	}
 	if(imgLobbyAvatar) {
 		imgLobbyAvatar->setRelativePosition(irr::core::recti(avX, avY, avX + avW, avY + avH));
 	}
 	if(stLobbyPlayerName) {
-		stLobbyPlayerName->setRelativePosition(irr::core::recti(Scale(10), avBoxH - Scale(38), avBoxW - Scale(112), avBoxH - Scale(8)));
+		stLobbyPlayerName->setRelativePosition(irr::core::recti(Scale(2), frameH + labelGap, avBoxW - Scale(102), avBoxH));
 	}
 	if(stLobbyPlayerLevel) {
-		stLobbyPlayerLevel->setRelativePosition(irr::core::recti(avBoxW - Scale(104), avBoxH - Scale(38), avBoxW - Scale(10), avBoxH - Scale(8)));
+		stLobbyPlayerLevel->setRelativePosition(irr::core::recti(avBoxW - Scale(96), frameH + labelGap, avBoxW - Scale(2), avBoxH));
 	}
 	// Right Container: Dynamic Promotional Banner + Carousel
 	const int bannerX = padX + avBoxW + Scale(16);
@@ -11875,9 +11885,6 @@ bool Game::MainLoop() {
 		}
 		if(!dInfo.isInDuel && !is_building && isEcosystemVisible() && !(wHand && wHand->isVisible()) && !(wFTSelect && wFTSelect->isVisible())) {
 			if(wMainMenu && wMainMenu->isVisible()) {
-				drawNeon(wLobbyAvatarPanel, irr::video::SColor(210, 56, 189, 248));
-				drawNeon(stLobbyPlayerName, irr::video::SColor(220, 56, 189, 248));
-				drawNeon(stLobbyPlayerLevel, irr::video::SColor(220, 251, 191, 36));
 				drawNeon(wLobbyBannerPanel, irr::video::SColor(210, 251, 191, 36));
 				drawNeon(wLobbyPlayerCard, irr::video::SColor(180, 56, 189, 248));
 				drawNeon(wLobbyBonusCard, irr::video::SColor(180, 56, 189, 248));
@@ -12270,7 +12277,6 @@ bool Game::MainLoop() {
 				}
 			};
 			if(wFTSelect && wFTSelect->isVisible()) {
-				drawNeon(wFTSelect, irr::video::SColor(220, 56, 189, 248));
 				if(btnFirst && btnFirst->isVisible())
 					drawNeon(btnFirst, irr::video::SColor(220, 56, 189, 248));
 				if(btnSecond && btnSecond->isVisible())
