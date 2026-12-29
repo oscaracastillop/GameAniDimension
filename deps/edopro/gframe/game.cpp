@@ -5,6 +5,7 @@
 #include <cstring>
 #include <atomic>
 #include <chrono>
+#include <random>
 #include <condition_variable>
 #include <mutex>
 #include <nlohmann/json.hpp>
@@ -8717,7 +8718,9 @@ void Game::ShowDuelRewardWindow() {
 		if(isAdventureMode) wDuelReward->bringToFront(btnDuelRewardRematch);
 	}
 	if(btnDuelRewardAccept) {
-		duelRewardUnlockTime = device ? (device->getTimer()->getTime() + (6u + (uint32_t)(rand() % 5)) * 1000u) : 0;
+		static thread_local std::mt19937 rewardRng(std::random_device{}() ^ static_cast<uint32_t>(std::chrono::high_resolution_clock::now().time_since_epoch().count()));
+		std::uniform_int_distribution<uint32_t> rewardDist(6000u, 15000u);
+		duelRewardUnlockTime = device ? (device->getTimer()->getTime() + rewardDist(rewardRng)) : 0;
 		btnDuelRewardAccept->setEnabled(duelRewardUnlockTime == 0);
 		if(btnDuelRewardRematch && isAdventureMode)
 			btnDuelRewardRematch->setEnabled(duelRewardUnlockTime == 0);
