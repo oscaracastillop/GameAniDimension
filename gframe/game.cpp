@@ -4385,7 +4385,7 @@ void Game::SubmitLogin() {
 		nlohmann::json bodyJson = {
 			{ "login", loginStr },
 			{ "password", passStr },
-			{ "plataforma", plataforma }, { "clientVersion", "1.0.9" }
+			{ "plataforma", plataforma }, { "clientVersion", "1.0.10" }
 		};
 		std::string payload = bodyJson.dump();
 		std::vector<std::string> endpoints;
@@ -12391,6 +12391,7 @@ bool Game::MainLoop() {
 				drawNeon(btnLobbyStore, irr::video::SColor(200, 52, 211, 153));
 				drawNeon(btnLobbyEvents, irr::video::SColor(200, 251, 191, 36));
 				drawNeon(btnLobbyDeck, irr::video::SColor(200, 56, 189, 248));
+				drawNeon(btnLobbyUnlimitedDeck, irr::video::SColor(220, 232, 121, 249));
 				drawNeon(btnLobbyQuickDuel, irr::video::SColor(220, 251, 191, 36));
 
 				if(wLobbyPlayerCard && wLobbyPlayerCard->isVisible() && stLobbyExpTrack) {
