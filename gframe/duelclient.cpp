@@ -300,7 +300,20 @@ catch(...) { what = def; }
 				if(minLv < 1) minLv = 1;
 				if(maxLv > 300) maxLv = 300;
 				if(minLv > maxLv) std::swap(minLv, maxLv);
-				bool isRanked = !mainGame->cbHostDuelType || (mainGame->cbHostDuelType->getSelected() == 1);
+				int duelTypeData = 1;
+				if(mainGame->cbHostDuelType && mainGame->cbHostDuelType->getSelected() >= 0)
+					duelTypeData = (int)mainGame->cbHostDuelType->getItemData(mainGame->cbHostDuelType->getSelected());
+				bool isSinLimite = (duelTypeData == 3);
+				bool isRanked = (duelTypeData == 1);
+				if(isSinLimite) {
+					mainGame->LoadUnlimitedDeckFromServer();
+					if(!mainGame->hasUnlimitedDeck) {
+						mainGame->PopupMessage(L"Primero debes armar y guardar tu Deck Sin L\u00EDmite desde el bot\u00F3n del Lobby.");
+						StopClient(false);
+						return;
+					}
+				}
+				mainGame->currentRoomIsSinLimite = isSinLimite;
 				mainGame->currentRoomIsRanked = isRanked;
 				mainGame->currentRoomMinLv = minLv;
 				mainGame->currentRoomMaxLv = maxLv;
@@ -308,7 +321,8 @@ catch(...) { what = def; }
 				if(mainGame->ebHostNotes && mainGame->ebHostNotes->isVisible()) {
 					userNotes = BufferIO::EncodeUTF8(mainGame->ebHostNotes->getText());
 				}
-				std::string taggedNotes = epro::format("[{}|Nv.{}-{}]{}", isRanked ? "RANKED" : "AMISTOSO", minLv, maxLv, userNotes.empty() ? "" : (" " + userNotes));
+				const char* modeTag = isSinLimite ? "SIN_LIMITE" : (isRanked ? "RANKED" : "AMISTOSO");
+				std::string taggedNotes = epro::format("[{}|Nv.{}-{}]{}", modeTag, minLv, maxLv, userNotes.empty() ? "" : (" " + userNotes));
 				BufferIO::EncodeUTF8(BufferIO::DecodeUTF8(taggedNotes).c_str(), cscg.notes, 200);
 				SendPacketToServer(CTOS_CREATE_GAME, cscg);
 			}

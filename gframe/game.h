@@ -208,6 +208,7 @@ struct main_menu_panel_elements {
 	irr::gui::IGUIButton* btnLobbyStore{ nullptr };
 	irr::gui::IGUIButton* btnLobbyEvents{ nullptr };
 	irr::gui::IGUIButton* btnLobbyDeck{ nullptr };
+	irr::gui::IGUIButton* btnLobbyUnlimitedDeck{ nullptr };
 	irr::gui::IGUIButton* btnLobbyQuickDuel{ nullptr };
 	irr::gui::IGUIButton* btnLobbyReplays{ nullptr };
 	irr::gui::IGUIButton* btnLobbyTutorials{ nullptr };
@@ -514,6 +515,12 @@ struct server_lobby_page_elements {
 	//server lobby
 	bool isHostingOnline;
 	bool currentRoomIsRanked{ true };
+	bool currentRoomIsSinLimite{ false };
+	bool dueloSinLimiteActivo{ false };
+	bool isUnlimitedDeckMode{ false };
+	bool hasUnlimitedDeck{ false };
+	Deck unlimitedDeck;
+	std::wstring unlimitedDeckName{ L"Deck Sin L\u00EDmite" };
 	int currentRoomMinLv{ 1 };
 	int currentRoomMaxLv{ 300 };
 	struct PlayerCardCacheEntry {
@@ -1953,6 +1960,9 @@ public:
 	void RequestBuyVipIdx(int storeIdx);
 	void RequestBuyCardIdx(int storeIdx, bool useCD);
 	void RequestBuyPackIdx(int storeIdx, bool useCD = false);
+	bool LoadUnlimitedDeckFromServer();
+	bool SaveUnlimitedDeckToServer(const Deck& dk, std::wstring& errOut);
+	void OpenUnlimitedDeckEditor();
 	void ViewPackCardsIdx(int storeIdx);
 	void ExecuteConfirmedPurchase();
 	void ActivateSelectedAvatar();

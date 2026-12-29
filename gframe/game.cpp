@@ -452,6 +452,10 @@ void Game::Initialize() {
 	btnLobbyDeck = env->addButton(irr::core::recti(0, 0, 100, 36), wMainMenu, BUTTON_DECK_EDIT, L"Deck");
 	applyBtnStyle(btnLobbyDeck, L"Deck");
 
+	btnLobbyUnlimitedDeck = env->addButton(irr::core::recti(0, 0, 130, 36), wMainMenu, BUTTON_DECK_UNLIMITED_EDIT, L"Deck Sin L\u00EDmite");
+	applyBtnStyle(btnLobbyUnlimitedDeck, L"Deck Sin L\u00EDmite");
+	btnLobbyUnlimitedDeck->setVisible(false);
+
 	btnLobbyQuickDuel = env->addButton(irr::core::recti(0, 0, 140, 44), wMainMenu, BUTTON_QUICK_DUEL, L"Duelo R\u00E1pido");
 	applyBtnStyle(btnLobbyQuickDuel, L"Duelo R\u00E1pido");
 
@@ -1811,6 +1815,14 @@ void Game::PopulateGameHostWindows() {
 			if (tCfg.value("torneoHabilitado", false)) {
 				cbHostDuelType->addItem(L"Torneo (Oficial)", 2);
 			}
+		} catch (...) {}
+		try {
+			auto uCfg = FetchAdventureApi("/api/unlimited/config", "");
+			dueloSinLimiteActivo = uCfg.value("dueloSinLimiteActivo", false);
+			if (dueloSinLimiteActivo) {
+				cbHostDuelType->addItem(L"Duelo Sin L\u00EDmite (Sin premios)", 3);
+			}
+			if (btnLobbyUnlimitedDeck) btnLobbyUnlimitedDeck->setVisible(dueloSinLimiteActivo);
 		} catch (...) {}
 
 		env->addStaticText(L"Nivel M\u00EDn / M\u00E1x:", Scale(18, 162, 150, 182), false, false, tDuelSettings);
@@ -3863,6 +3875,14 @@ void Game::ResizeMainMenuScreen() {
 		btnLobbyTutorials->setRelativePosition(irr::core::recti(curBtnR - normBtnW, btnYNorm, curBtnR, btnYNorm + normBtnH));
 		curBtnR -= (normBtnW + normBtnGap);
 	}
+	if(btnLobbyUnlimitedDeck) {
+		btnLobbyUnlimitedDeck->setVisible(dueloSinLimiteActivo);
+		if(dueloSinLimiteActivo) {
+			const irr::s32 unlW = Scale(145);
+			btnLobbyUnlimitedDeck->setRelativePosition(irr::core::recti(curBtnR - unlW, btnYNorm, curBtnR, btnYNorm + normBtnH));
+			curBtnR -= (unlW + normBtnGap);
+		}
+	}
 	if(btnLobbySettings) {
 		btnLobbySettings->setRelativePosition(irr::core::recti(curBtnR - normBtnW, btnYNorm, curBtnR, btnYNorm + normBtnH));
 		curBtnR -= (normBtnW + normBtnGap);
@@ -4352,7 +4372,7 @@ void Game::SubmitLogin() {
 		nlohmann::json bodyJson = {
 			{ "login", loginStr },
 			{ "password", passStr },
-			{ "plataforma", plataforma }, { "clientVersion", "1.0.8" }
+			{ "plataforma", plataforma }, { "clientVersion", "1.0.9" }
 		};
 		std::string payload = bodyJson.dump();
 		std::vector<std::string> endpoints;
@@ -4774,7 +4794,7 @@ void Game::StartDuelSessionOnServer(bool isAdventure, int npcId, const std::stri
 	nlohmann::json body;
 	bool isLeyenda = isAdventure && cbAdventureDifficulty && cbAdventureDifficulty->getSelected() == 1;
 	body["modalidad"] = isAdventure ? (isLeyenda ? "NPC_LEYENDA" : "NPC_NORMAL") : "ONLINE";
-	body["tipoDuelo"] = (isAdventure || currentRoomIsRanked) ? "RANKED" : "AMISTOSO";
+	body["tipoDuelo"] = isAdventure ? "RANKED" : (currentRoomIsSinLimite ? "SIN_LIMITE" : (currentRoomIsRanked ? "RANKED" : "AMISTOSO"));
 	body["oponenteRef"] = isAdventure ? std::to_string(npcId) : (opponentName.empty() ? "Jugador" : opponentName);
 	auto resp = CallSessionApi("/api/duel/start", sessionToken, body.dump());
 	if(resp.contains("success") && resp["success"].is_boolean() && resp["success"].get<bool>()) {
@@ -4796,7 +4816,7 @@ void Game::NotifyDuelResultToServer(bool isAdventure, int npcId, const std::stri
 	bool isLeyenda = isAdventure && cbAdventureDifficulty && cbAdventureDifficulty->getSelected() == 1;
 	body["duelSessionId"] = sid;
 	body["modalidad"] = isAdventure ? (isLeyenda ? "NPC_LEYENDA" : "NPC_NORMAL") : "ONLINE";
-	body["tipoDuelo"] = (isAdventure || currentRoomIsRanked) ? "RANKED" : "AMISTOSO";
+	body["tipoDuelo"] = isAdventure ? "RANKED" : (currentRoomIsSinLimite ? "SIN_LIMITE" : (currentRoomIsRanked ? "RANKED" : "AMISTOSO"));
 	body["oponenteRef"] = isAdventure ? std::to_string(npcId) : (opponentName.empty() ? "Jugador" : opponentName);
 	body["resultado"] = isWin ? "WIN" : "LOSS";
 	body["turnos"] = turnos;
@@ -12748,7 +12768,68 @@ bool Game::ApplySkin(const epro::path_string& skinname, bool reload, bool firstr
 	}
 	return applied;
 }
+bool Game::LoadUnlimitedDeckFromServer() {
+	if(!isLoggedIn || sessionToken.empty()) return false;
+	auto resp = CallSessionApi("/api/unlimited/deck", sessionToken, "");
+	if(!resp.contains("success") || !resp["success"].is_boolean() || !resp["success"].get<bool>())
+		return false;
+	Deck tmp;
+	auto addSec = [&](const char* key, decltype(tmp.main)& dst) {
+		if(resp.contains(key) && resp[key].is_array()) {
+			for(const auto& item : resp[key]) {
+				uint32_t code = item.is_number() ? item.get<uint32_t>() : 0;
+				if(auto* cd = gDataManager->GetCardData(code)) dst.push_back(cd);
+			}
+		}
+	};
+	addSec("main", tmp.main);
+	addSec("extra", tmp.extra);
+	addSec("side", tmp.side);
+	unlimitedDeck = std::move(tmp);
+	hasUnlimitedDeck = (unlimitedDeck.main.size() >= 40);
+	std::string nm = SafeJsonStr(resp, "nombreDeck", "");
+	if(!nm.empty()) unlimitedDeckName = BufferIO::DecodeUTF8(nm);
+	return true;
+}
+
+bool Game::SaveUnlimitedDeckToServer(const Deck& dk, std::wstring& errOut) {
+	if(!isLoggedIn || sessionToken.empty()) { errOut = L"No hay sesi\u00F3n activa."; return false; }
+	nlohmann::json body;
+	body["nombreDeck"] = BufferIO::EncodeUTF8(unlimitedDeckName);
+	body["main"] = nlohmann::json::array();
+	body["extra"] = nlohmann::json::array();
+	body["side"] = nlohmann::json::array();
+	for(const auto* c : dk.main) if(c) body["main"].push_back(c->code);
+	for(const auto* c : dk.extra) if(c) body["extra"].push_back(c->code);
+	for(const auto* c : dk.side) if(c) body["side"].push_back(c->code);
+	auto resp = CallSessionApi("/api/unlimited/deck", sessionToken, body.dump());
+	if(resp.contains("success") && resp["success"].is_boolean() && resp["success"].get<bool>()) {
+		unlimitedDeck = dk;
+		hasUnlimitedDeck = (dk.main.size() >= 40);
+		return true;
+	}
+	errOut = BufferIO::DecodeUTF8(SafeJsonStr(resp, "error", "Error al guardar Deck Sin L\u00EDmite."));
+	return false;
+}
+
+void Game::OpenUnlimitedDeckEditor() {
+	if(!dueloSinLimiteActivo) {
+		PopupMessage(L"El modo Duelo Sin L\u00EDmite est\u00E1 desactivado temporalmente.");
+		return;
+	}
+	LoadUnlimitedDeckFromServer();
+	isUnlimitedDeckMode = true;
+	HideElement(wMainMenu);
+	deckBuilder.Initialize();
+}
+
 void Game::RefreshDeck(irr::gui::IGUIComboBox* cbDeck) {
+	if(cbDeck == cbDeckSelect && currentRoomIsSinLimite) {
+		cbDeck->clear();
+		cbDeck->addItem(unlimitedDeckName.c_str());
+		cbDeck->setSelected(0);
+		return;
+	}
 	cbDeck->clear();
 	if(isLoggedIn) {
 		std::lock_guard<epro::mutex> lk(inventoryMutex);

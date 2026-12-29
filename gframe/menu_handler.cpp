@@ -1493,6 +1493,10 @@ bool MenuHandler::OnEvent(const irr::SEvent& event) {
 				mainGame->ShowElement(mainGame->wMainMenu);
 				break;
 			}
+			case BUTTON_DECK_UNLIMITED_EDIT: {
+				mainGame->OpenUnlimitedDeckEditor();
+				break;
+			}
 			case BUTTON_DECK_EDIT: {
 				if(mainGame->isLoggedIn) mainGame->FetchUserInventoryAndDecks();
 				mainGame->RefreshDeck(mainGame->cbDBDecks);
