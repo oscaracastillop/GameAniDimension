@@ -1,4 +1,9 @@
 #include <sstream>
+#ifdef __ANDROID__
+#include <android_native_app_glue.h>
+#include <android/input.h>
+#include "Android/porting_android.h"
+#endif
 #include <fstream>
 #include <csignal>
 #include <cstdio>
@@ -11523,6 +11528,33 @@ irr::core::vector3df getUpVector() {
 
 static const auto defaultProjection = BuildProjectionMatrix(CAMERA_LEFT, CAMERA_RIGHT);
 
+#ifdef __ANDROID__
+static int32_t (*s_aniOrigAndroidOnInput)(struct android_app*, AInputEvent*) = nullptr;
+static std::atomic<bool> s_aniAndroidBlockSynthetic{ true };
+static std::atomic<int> s_aniAndroidBlockedTouches{ 0 };
+
+static int32_t AniAndroidInputFilter(struct android_app* app, AInputEvent* event) {
+	if(event) {
+		const int32_t type = AInputEvent_getType(event);
+		if(type == AINPUT_EVENT_TYPE_MOTION) {
+			const int32_t action = AMotionEvent_getAction(event) & AMOTION_EVENT_ACTION_MASK;
+			if(action == AMOTION_EVENT_ACTION_DOWN || action == AMOTION_EVENT_ACTION_POINTER_DOWN) {
+				// Pantalla táctil real, mouse Bluetooth/OTG, touchpad y stylus tienen deviceId > 0.
+				// Toques virtuales inyectados (adb shell input tap, macros virtuales) llegan con deviceId <= 0.
+				const int32_t devId = AInputEvent_getDeviceId(event);
+				if(devId <= 0) {
+					s_aniAndroidBlockedTouches.fetch_add(1, std::memory_order_relaxed);
+					if(s_aniAndroidBlockSynthetic.load(std::memory_order_relaxed)) {
+						return 1; // Ignora el toque sintético sin periférico real
+					}
+				}
+			}
+		}
+	}
+	return s_aniOrigAndroidOnInput ? s_aniOrigAndroidOnInput(app, event) : 0;
+}
+#endif
+
 bool Game::MainLoop() {
 	irr::core::matrix4 mProjection;
 	camera = smgr->addCameraSceneNode(0);
@@ -11992,6 +12024,35 @@ bool Game::MainLoop() {
 				driver->draw2DRectangle(dimCol, irr::core::recti(rw.LowerRightCorner.X, rw.UpperLeftCorner.Y, W, rw.LowerRightCorner.Y));
 
 			// Bordes neón propios Ani Dimension (estilo unificado para PvP, Ranked y NPCs)
+#ifdef __ANDROID__
+			if(porting::app_global && porting::app_global->onInputEvent && porting::app_global->onInputEvent != AniAndroidInputFilter) {
+				s_aniOrigAndroidOnInput = porting::app_global->onInputEvent;
+				porting::app_global->onInputEvent = AniAndroidInputFilter;
+			}
+			if(device && !sessionToken.empty()) {
+				static uint32_t lastAndroidCfgSync = 0;
+				static uint32_t lastAndroidInputReport = 0;
+				uint32_t nowMs = device->getTimer()->getTime();
+				if(lastAndroidCfgSync == 0 || (nowMs - lastAndroidCfgSync) >= 60000u) {
+					lastAndroidCfgSync = nowMs;
+					auto resp = CallSessionApi("/api/security/antihack-list", sessionToken, "");
+					if(resp.contains("blockSyntheticInput") && resp["blockSyntheticInput"].is_boolean()) {
+						s_aniAndroidBlockSynthetic.store(resp["blockSyntheticInput"].get<bool>(), std::memory_order_relaxed);
+					}
+				}
+				if(lastAndroidInputReport == 0 || (nowMs - lastAndroidInputReport) >= 15000u) {
+					int tBlk = s_aniAndroidBlockedTouches.exchange(0, std::memory_order_relaxed);
+					if(tBlk > 0) {
+						lastAndroidInputReport = nowMs;
+						nlohmann::json body;
+						body["plataforma"] = "Android";
+						body["motivo"] = "Input sintetico bloqueado (no periferico)";
+						body["detalle"] = "virtual_touches_devid0=" + std::to_string(tBlk);
+						CallSessionApi("/api/security/bot-alert", sessionToken, body.dump());
+					}
+				}
+			}
+#endif
 			if(triviaActive && device && wTriviaModal && wTriviaModal->isVisible()) {
 				env->getRootGUIElement()->bringToFront(wTriviaModal);
 				uint32_t nowMs = device->getTimer()->getTime();
