@@ -4975,6 +4975,24 @@ void Game::NotifyDuelResultToServer(bool isAdventure, int npcId, const std::stri
 			pendingDuelReward.medalTitle = medalTitle;
 			pendingDuelReward.medalFile = medalFile;
 			pendingDuelReward.statusMsg = statusMsg;
+			pendingDuelReward.hasTrivia = false;
+			pendingDuelReward.triviaCards.clear();
+			if(resp.contains("triviaChallenge") && resp["triviaChallenge"].is_object()) {
+				const auto& tc = resp["triviaChallenge"];
+				std::string tTok = SafeJsonStr(tc, "token", "");
+				std::string tPreg = SafeJsonStr(tc, "pregunta", "");
+				if(!tTok.empty() && !tPreg.empty() && tc.contains("cards") && tc["cards"].is_array() && tc["cards"].size() == 4) {
+					pendingDuelReward.hasTrivia = true;
+					pendingDuelReward.triviaToken = tTok;
+					pendingDuelReward.triviaPregunta = tPreg;
+					pendingDuelReward.triviaWaitSec = SafeJsonInt(tc, "waitSec", 5);
+					pendingDuelReward.triviaAnswerSec = SafeJsonInt(tc, "answerSec", 10);
+					pendingDuelReward.triviaIntento = SafeJsonInt(tc, "intento", 1);
+					for(const auto& c : tc["cards"]) {
+						pendingDuelReward.triviaCards.push_back((uint32_t)(c.is_number() ? c.get<int>() : 0));
+					}
+				}
+			}
 		}
 	} else {
 		std::lock_guard<epro::mutex> glk(gMutex);
@@ -8718,15 +8736,147 @@ void Game::ShowDuelRewardWindow() {
 		if(isAdventureMode) wDuelReward->bringToFront(btnDuelRewardRematch);
 	}
 	if(btnDuelRewardAccept) {
-		static thread_local std::mt19937 rewardRng(std::random_device{}() ^ static_cast<uint32_t>(std::chrono::high_resolution_clock::now().time_since_epoch().count()));
-		std::uniform_int_distribution<uint32_t> rewardDist(6000u, 15000u);
-		duelRewardUnlockTime = device ? (device->getTimer()->getTime() + rewardDist(rewardRng)) : 0;
-		btnDuelRewardAccept->setEnabled(duelRewardUnlockTime == 0);
-		if(btnDuelRewardRematch && isAdventureMode)
-			btnDuelRewardRematch->setEnabled(duelRewardUnlockTime == 0);
 		btnDuelRewardAccept->setVisible(true);
 		wDuelReward->bringToFront(btnDuelRewardAccept);
+		if(pendingDuelReward.hasTrivia && pendingDuelReward.triviaCards.size() == 4) {
+			duelRewardUnlockTime = 0;
+			btnDuelRewardAccept->setEnabled(false);
+			btnDuelRewardAccept->setText(L"Responde la trivia...");
+			if(btnDuelRewardRematch && isAdventureMode) {
+				btnDuelRewardRematch->setEnabled(false);
+				btnDuelRewardRematch->setText(L"Responde la trivia...");
+			}
+			OpenTriviaModal(pendingDuelReward.triviaToken, pendingDuelReward.triviaPregunta, pendingDuelReward.triviaCards,
+				pendingDuelReward.triviaWaitSec, pendingDuelReward.triviaAnswerSec);
+			pendingDuelReward.hasTrivia = false;
+		} else {
+			StartDuelRewardCountdown();
+		}
 	}
+}
+
+void Game::StartDuelRewardCountdown() {
+	static thread_local std::mt19937 rewardRng(std::random_device{}() ^ static_cast<uint32_t>(std::chrono::high_resolution_clock::now().time_since_epoch().count()));
+	std::uniform_int_distribution<uint32_t> rewardDist(6000u, 15000u);
+	duelRewardUnlockTime = device ? (device->getTimer()->getTime() + rewardDist(rewardRng)) : 0;
+	if(btnDuelRewardAccept) {
+		btnDuelRewardAccept->setEnabled(duelRewardUnlockTime == 0);
+		if(duelRewardUnlockTime == 0) btnDuelRewardAccept->setText(L"Aceptar");
+	}
+	if(btnDuelRewardRematch && isAdventureMode && btnDuelRewardRematch->isVisible()) {
+		btnDuelRewardRematch->setEnabled(duelRewardUnlockTime == 0);
+		if(duelRewardUnlockTime == 0) btnDuelRewardRematch->setText(L"Revancha");
+	}
+}
+
+void Game::OpenTriviaModal(const std::string& token, const std::string& pregunta, const std::vector<uint32_t>& cards, int waitSec, int answerSec, const std::wstring& customSub) {
+	if(!env || !device || cards.size() != 4) return;
+	const int W = (int)window_size.Width;
+	const int H = (int)window_size.Height;
+	if(!wTriviaModal) {
+		wTriviaModal = env->addStaticText(L"", irr::core::recti(0, 0, W, H), false, false, 0, -1, true);
+		wTriviaModal->setBackgroundColor(irr::video::SColor(205, 4, 8, 18));
+		wTriviaBox = env->addStaticText(L"", irr::core::recti(0, 0, 100, 100), false, false, wTriviaModal, -1, true);
+		wTriviaBox->setBackgroundColor(irr::video::SColor(248, 11, 18, 34));
+		stTriviaTitle = env->addStaticText(L"TRIVIA DEL DUELISTA", irr::core::recti(0, 0, 100, 30), false, false, wTriviaBox);
+		stTriviaTitle->setTextAlignment(irr::gui::EGUIA_CENTER, irr::gui::EGUIA_CENTER);
+		stTriviaTitle->setOverrideColor(irr::video::SColor(255, 251, 191, 36));
+		stTriviaSubtitle = env->addStaticText(L"", irr::core::recti(0, 0, 100, 26), false, true, wTriviaBox);
+		stTriviaSubtitle->setTextAlignment(irr::gui::EGUIA_CENTER, irr::gui::EGUIA_CENTER);
+		stTriviaSubtitle->setOverrideColor(irr::video::SColor(255, 203, 213, 225));
+		stTriviaQuestion = env->addStaticText(L"", irr::core::recti(0, 0, 100, 40), false, true, wTriviaBox);
+		stTriviaQuestion->setTextAlignment(irr::gui::EGUIA_CENTER, irr::gui::EGUIA_CENTER);
+		stTriviaQuestion->setOverrideColor(irr::video::SColor(255, 56, 208, 255));
+		stTriviaTimer = env->addStaticText(L"", irr::core::recti(0, 0, 100, 28), false, false, wTriviaBox);
+		stTriviaTimer->setTextAlignment(irr::gui::EGUIA_CENTER, irr::gui::EGUIA_CENTER);
+		stTriviaTimer->setOverrideColor(irr::video::SColor(255, 52, 211, 153));
+		for(int i = 0; i < 4; ++i) {
+			btnTriviaCard[i] = irr::gui::CGUIImageButton::addImageButton(env, irr::core::recti(0, 0, 100, 145), wTriviaBox, BUTTON_TRIVIA_CARD_0 + i);
+			btnTriviaCard[i]->setDrawBorder(false);
+			btnTriviaCard[i]->setUseAlphaChannel(true);
+		}
+	}
+	wTriviaModal->setRelativePosition(irr::core::recti(0, 0, W, H));
+	const int boxW = std::min(W - Scale(30), Scale(760));
+	const int boxH = std::min(H - Scale(30), Scale(430));
+	const int boxX = (W - boxW) / 2;
+	const int boxY = (H - boxH) / 2;
+	wTriviaBox->setRelativePosition(irr::core::recti(boxX, boxY, boxX + boxW, boxY + boxH));
+
+	stTriviaTitle->setRelativePosition(irr::core::recti(Scale(16), Scale(12), boxW - Scale(16), Scale(42)));
+	if(loginTitleFont) stTriviaTitle->setOverrideFont(loginTitleFont);
+	stTriviaSubtitle->setRelativePosition(irr::core::recti(Scale(16), Scale(44), boxW - Scale(16), Scale(70)));
+	stTriviaSubtitle->setText(customSub.empty() ? L"\u00A1T\u00F3mate un descanso y responde esta trivia!" : customSub.c_str());
+	stTriviaQuestion->setRelativePosition(irr::core::recti(Scale(20), Scale(74), boxW - Scale(20), Scale(116)));
+	if(adventureSelectFont) stTriviaQuestion->setOverrideFont(adventureSelectFont);
+	stTriviaQuestion->setText(L"Preparando las cartas...");
+
+	const int cardGap = Scale(18);
+	const int availW = boxW - Scale(48) - cardGap * 3;
+	const int cardW = std::min(Scale(155), availW / 4);
+	const int cardH = std::min(boxH - Scale(180), (int)(cardW * 1.45f));
+	const int totalCardsW = cardW * 4 + cardGap * 3;
+	const int startX = (boxW - totalCardsW) / 2;
+	const int cardY = Scale(124);
+	for(int i = 0; i < 4; ++i) {
+		triviaCardCodes[i] = cards[i];
+		const int cx = startX + i * (cardW + cardGap);
+		btnTriviaCard[i]->setRelativePosition(irr::core::recti(cx, cardY, cx + cardW, cardY + cardH));
+		btnTriviaCard[i]->setImageSize(irr::core::dimension2di(cardW, cardH));
+		btnTriviaCard[i]->setImage(imageManager.tCover[0]);
+		btnTriviaCard[i]->setEnabled(false);
+		btnTriviaCard[i]->setVisible(true);
+		// Pre-warm card textures while face down
+		imageManager.GetTextureCard(cards[i], imgType::ART);
+	}
+	stTriviaTimer->setRelativePosition(irr::core::recti(Scale(16), cardY + cardH + Scale(14), boxW - Scale(16), boxH - Scale(10)));
+	if(adventureSelectFont) stTriviaTimer->setOverrideFont(adventureSelectFont);
+
+	triviaActiveToken = token;
+	triviaActiveQuestion = pregunta;
+	triviaRevealed = false;
+	triviaSubmitting = false;
+	triviaActive = true;
+	const uint32_t nowMs = device->getTimer()->getTime();
+	const uint32_t wSec = (uint32_t)std::max(3, waitSec);
+	const uint32_t aSec = (uint32_t)std::max(8, answerSec);
+	triviaRevealAtMs = nowMs + wSec * 1000u;
+	triviaExpireAtMs = triviaRevealAtMs + aSec * 1000u;
+	stTriviaTimer->setText(epro::format(L"Revelando cartas en {}s...", wSec).c_str());
+
+	wTriviaModal->setVisible(true);
+	env->getRootGUIElement()->bringToFront(wTriviaModal);
+}
+
+void Game::SubmitTriviaAnswer(uint32_t passcode) {
+	if(!triviaActive || triviaSubmitting) return;
+	triviaSubmitting = true;
+	for(int i = 0; i < 4; ++i) {
+		if(btnTriviaCard[i]) btnTriviaCard[i]->setEnabled(false);
+	}
+	nlohmann::json body;
+	body["token"] = triviaActiveToken;
+	body["passcode"] = passcode;
+	auto resp = CallSessionApi("/api/security/trivia-answer", sessionToken, body.dump());
+	bool retry = resp.contains("retry") && resp["retry"].is_boolean() && resp["retry"].get<bool>();
+	if(retry && resp.contains("trivia") && resp["trivia"].is_object()) {
+		const auto& tc = resp["trivia"];
+		std::string tTok = SafeJsonStr(tc, "token", "");
+		std::string tPreg = SafeJsonStr(tc, "pregunta", "");
+		std::vector<uint32_t> tCards;
+		if(tc.contains("cards") && tc["cards"].is_array()) {
+			for(const auto& c : tc["cards"]) tCards.push_back((uint32_t)(c.is_number() ? c.get<int>() : 0));
+		}
+		if(!tTok.empty() && !tPreg.empty() && tCards.size() == 4) {
+			OpenTriviaModal(tTok, tPreg, tCards, SafeJsonInt(tc, "waitSec", 5), SafeJsonInt(tc, "answerSec", 10),
+				L"\u00A1Casi! Intenta con esta segunda trivia:");
+			return;
+		}
+	}
+	triviaActive = false;
+	triviaSubmitting = false;
+	if(wTriviaModal) wTriviaModal->setVisible(false);
+	StartDuelRewardCountdown();
 }
 
 void Game::OpenStoreMenu() {
@@ -11842,6 +11992,47 @@ bool Game::MainLoop() {
 				driver->draw2DRectangle(dimCol, irr::core::recti(rw.LowerRightCorner.X, rw.UpperLeftCorner.Y, W, rw.LowerRightCorner.Y));
 
 			// Bordes neón propios Ani Dimension (estilo unificado para PvP, Ranked y NPCs)
+			if(triviaActive && device && wTriviaModal && wTriviaModal->isVisible()) {
+				env->getRootGUIElement()->bringToFront(wTriviaModal);
+				uint32_t nowMs = device->getTimer()->getTime();
+				if(!triviaRevealed) {
+					if(nowMs < triviaRevealAtMs) {
+						uint32_t rem = (triviaRevealAtMs - nowMs + 999u) / 1000u;
+						if(stTriviaTimer) {
+							stTriviaTimer->setOverrideColor(irr::video::SColor(255, 56, 208, 255));
+							stTriviaTimer->setText(epro::format(L"Revelando cartas en {}s...", rem).c_str());
+						}
+					} else {
+						triviaRevealed = true;
+						if(stTriviaQuestion) stTriviaQuestion->setText(BufferIO::DecodeUTF8(triviaActiveQuestion).c_str());
+						for(int i = 0; i < 4; ++i) {
+							if(btnTriviaCard[i]) {
+								auto* tex = imageManager.GetTextureCard(triviaCardCodes[i], imgType::ART);
+								btnTriviaCard[i]->setImage(tex ? tex : imageManager.tUnknown);
+								btnTriviaCard[i]->setEnabled(true);
+							}
+						}
+					}
+				} else if(!triviaSubmitting) {
+					for(int i = 0; i < 4; ++i) {
+						if(btnTriviaCard[i] && triviaCardCodes[i] > 0) {
+							auto* tex = imageManager.GetTextureCard(triviaCardCodes[i], imgType::ART);
+							if(tex) btnTriviaCard[i]->setImage(tex);
+						}
+					}
+					if(nowMs < triviaExpireAtMs) {
+						uint32_t rem = (triviaExpireAtMs - nowMs + 999u) / 1000u;
+						if(stTriviaTimer) {
+							stTriviaTimer->setOverrideColor(rem <= 3u ? irr::video::SColor(255, 244, 63, 94) : irr::video::SColor(255, 251, 191, 36));
+							stTriviaTimer->setText(epro::format(L"Tiempo restante: {}s", rem).c_str());
+						}
+					} else {
+						SubmitTriviaAnswer(0);
+					}
+				}
+				if(wTriviaBox) drawNeon(wTriviaBox, irr::video::SColor(240, 251, 191, 36));
+			}
+
 			if(duelRewardUnlockTime > 0 && device) {
 				uint32_t nowMs = device->getTimer()->getTime();
 				if(nowMs < duelRewardUnlockTime) {
