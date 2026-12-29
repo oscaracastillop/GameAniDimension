@@ -68,10 +68,12 @@ void DeckBuilder::Initialize(bool refresh) {
 		mainGame->cbDBDecks->clear();
 		mainGame->cbDBDecks->addItem(mainGame->unlimitedDeckName.c_str());
 		mainGame->cbDBDecks->setSelected(0);
+		mainGame->cbDBDecks->setEnabled(false);
 		Deck tmp = mainGame->unlimitedDeck;
 		SetCurrentDeck(std::move(tmp));
 	} else {
 		mainGame->currentRoomIsSinLimite = false;
+		if(mainGame->cbDBDecks) mainGame->cbDBDecks->setEnabled(true);
 	}
 	mainGame->wFilter->setVisible(true);
 	mainGame->wSort->setVisible(true);
@@ -118,11 +120,13 @@ void DeckBuilder::Terminate(bool showmenu) {
 	const bool wasUnlimited = mainGame->isUnlimitedDeckMode;
 	if(wasUnlimited) {
 		mainGame->isUnlimitedDeckMode = false;
+		if(mainGame->cbDBDecks) mainGame->cbDBDecks->setEnabled(true);
 		if(mainGame->btnSaveDeckAs) mainGame->btnSaveDeckAs->setVisible(true);
 		if(mainGame->btnDeleteDeck) mainGame->btnDeleteDeck->setVisible(true);
 		if(mainGame->btnRenameDeck) mainGame->btnRenameDeck->setVisible(true);
 		if(mainGame->btnSetActiveDeck) mainGame->btnSetActiveDeck->setVisible(true);
 		SetCurrentDeck(Deck{});
+		ClearSearch();
 	}
 	mainGame->wCategories->setVisible(false);
 	mainGame->wFilter->setVisible(false);
@@ -153,6 +157,11 @@ void DeckBuilder::Terminate(bool showmenu) {
 	gGameConfig->lastlflist = gdeckManager->_lfList[mainGame->cbDBLFList->getSelected()].hash;
 }
 bool DeckBuilder::SetCurrentDeckFromFile(epro::path_stringview file, bool separated, RITUAL_LOCATION rituals_in_extra) {
+	if(mainGame->isUnlimitedDeckMode) {
+		Deck tmp = mainGame->unlimitedDeck;
+		SetCurrentDeck(std::move(tmp));
+		return true;
+	}
 	if(mainGame->isLoggedIn && mainGame->currentRoomIsSinLimite && !mainGame->isAdventureMode && !mainGame->is_building && mainGame->wHostPrepare && mainGame->wHostPrepare->isVisible()) {
 		Deck tmp = mainGame->unlimitedDeck;
 		SetCurrentDeck(std::move(tmp));
@@ -553,6 +562,7 @@ bool DeckBuilder::OnEvent(const irr::SEvent& event) {
 					break;
 				}
 				case COMBOBOX_DBDECKS: {
+					if(mainGame->isUnlimitedDeckMode) break;
 					int sel = mainGame->cbDBDecks->getSelected();
 					mainGame->deckBuilder.SetCurrentDeckFromFile(Utils::ToPathString(mainGame->cbDBDecks->getItem(sel)), true);
 					prev_deck = sel;
@@ -651,6 +661,7 @@ bool DeckBuilder::OnEvent(const irr::SEvent& event) {
 				break;
 			}
 			case COMBOBOX_DBDECKS: {
+				if(mainGame->isUnlimitedDeckMode) break;
 				int sel = mainGame->cbDBDecks->getSelected();
 				if(sel >= 0)
 					mainGame->deckBuilder.SetCurrentDeckFromFile(Utils::ToPathString(mainGame->cbDBDecks->getItem(sel)), true);

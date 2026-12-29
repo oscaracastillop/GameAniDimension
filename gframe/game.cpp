@@ -13154,6 +13154,8 @@ bool Game::ApplySkin(const epro::path_string& skinname, bool reload, bool firstr
 	return applied;
 }
 bool Game::LoadUnlimitedDeckFromServer() {
+	unlimitedDeck = Deck{};
+	hasUnlimitedDeck = false;
 	if(!isLoggedIn || sessionToken.empty()) return false;
 	auto resp = CallSessionApi("/api/unlimited/deck", sessionToken, "");
 	if(!resp.contains("success") || !resp["success"].is_boolean() || !resp["success"].get<bool>())
@@ -13202,10 +13204,14 @@ void Game::OpenUnlimitedDeckEditor() {
 		PopupMessage(L"El modo Duelo Sin L\u00EDmite est\u00E1 desactivado temporalmente.");
 		return;
 	}
-	LoadUnlimitedDeckFromServer();
+	currentRoomIsSinLimite = false;
 	isUnlimitedDeckMode = true;
+	LoadUnlimitedDeckFromServer();
+	HideAllEcosystemScreens();
+	ShowTopNavBar(false);
 	HideElement(wMainMenu);
 	deckBuilder.Initialize();
+	deckBuilder.StartFilter(true);
 }
 
 void Game::RefreshDeck(irr::gui::IGUIComboBox* cbDeck) {
