@@ -1025,8 +1025,13 @@ void Game::DrawSpec() {
 		}
 		case 100: {
 			if(showcardp < 60) {
-				driver->draw2DImage(imageManager.tHand[(showcardcode >> 16) & 0x3], Resize(615, showcarddif));
-				driver->draw2DImage(imageManager.tHand[showcardcode & 0x3], Resize(615, 540 - showcarddif));
+				auto drawHandAlpha = [&](irr::video::ITexture* tex, irr::core::position2di pos) {
+					if(!tex) return;
+					auto sz = tex->getOriginalSize();
+					driver->draw2DImage(tex, pos, irr::core::recti(0, 0, sz.Width, sz.Height), 0, irr::video::SColor(255, 255, 255, 255), true);
+				};
+				drawHandAlpha(imageManager.tHand[(showcardcode >> 16) & 0x3], Resize(615, showcarddif));
+				drawHandAlpha(imageManager.tHand[showcardcode & 0x3], Resize(615, 540 - showcarddif));
 				float dy = -0.333333f * showcardp + 10;
 				showcardp += (float)delta_time * 60.0f / 1000.0f;
 				if(showcardp < 30)

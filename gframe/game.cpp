@@ -511,8 +511,8 @@ void Game::Initialize() {
 	lstLobbyLogs->setItemHeight(Scale(30));
 	btnLobbyLogsClose = env->addButton(irr::core::recti(290, 366, 430, 404), wLobbyLogsModal, BUTTON_LOBBY_LOGS_CLOSE, L"Cerrar");
 	applyBtnStyle(btnLobbyLogsClose, L"Cerrar");
-	wLobbyBannerPanel = env->addStaticText(L"", irr::core::recti(0, 0, 640, 400), false, false, wMainMenu, -1, true);
-	wLobbyBannerPanel->setBackgroundColor(irr::video::SColor(225, 8, 13, 26));
+	wLobbyBannerPanel = env->addStaticText(L"", irr::core::recti(0, 0, 640, 400), false, false, wMainMenu, -1, false);
+	wLobbyBannerPanel->setBackgroundColor(irr::video::SColor(0, 0, 0, 0));
 	imgLobbyBanner = env->addImage(irr::core::recti(2, 2, 638, 398), wLobbyBannerPanel, -1, 0, true);
 	imgLobbyBanner->setScaleImage(true);
 	lobbyBannerTextures.clear();
@@ -3691,24 +3691,26 @@ void Game::ResizeMainMenuScreen() {
 		wLobbyBannerPanel->setRelativePosition(irr::core::recti(bannerX, contentY, bannerX + bannerW, contentY + contentH));
 		wLobbyBannerPanel->setVisible(true);
 	}
+	const int bPadX = std::max(Scale(18), bannerW * 4 / 100);
+	const int bPadY = std::max(Scale(16), contentH * 6 / 100);
 	if(imgLobbyBanner) {
-		imgLobbyBanner->setRelativePosition(irr::core::recti(Scale(2), Scale(2), bannerW - Scale(2), contentH - Scale(2)));
+		imgLobbyBanner->setRelativePosition(irr::core::recti(bPadX, bPadY, bannerW - bPadX, contentH - bPadY));
 	}
 	const bool showCarousel = lobbyBannerTextures.size() > 1;
 	const int navBtnW = Scale(30), navBtnH = Scale(46);
 	const int navBtnY = (contentH - navBtnH) / 2;
 	if(btnLobbyBannerPrev) {
-		btnLobbyBannerPrev->setRelativePosition(irr::core::recti(Scale(8), navBtnY, Scale(8) + navBtnW, navBtnY + navBtnH));
+		btnLobbyBannerPrev->setRelativePosition(irr::core::recti(bPadX + Scale(8), navBtnY, bPadX + Scale(8) + navBtnW, navBtnY + navBtnH));
 		btnLobbyBannerPrev->setVisible(showCarousel);
 		if(wLobbyBannerPanel) wLobbyBannerPanel->bringToFront(btnLobbyBannerPrev);
 	}
 	if(btnLobbyBannerNext) {
-		btnLobbyBannerNext->setRelativePosition(irr::core::recti(bannerW - Scale(8) - navBtnW, navBtnY, bannerW - Scale(8), navBtnY + navBtnH));
+		btnLobbyBannerNext->setRelativePosition(irr::core::recti(bannerW - bPadX - Scale(8) - navBtnW, navBtnY, bannerW - bPadX - Scale(8), navBtnY + navBtnH));
 		btnLobbyBannerNext->setVisible(showCarousel);
 		if(wLobbyBannerPanel) wLobbyBannerPanel->bringToFront(btnLobbyBannerNext);
 	}
 	if(stLobbyBannerDots) {
-		stLobbyBannerDots->setRelativePosition(irr::core::recti(bannerW / 2 - Scale(80), contentH - Scale(26), bannerW / 2 + Scale(80), contentH - Scale(6)));
+		stLobbyBannerDots->setRelativePosition(irr::core::recti(bannerW / 2 - Scale(80), contentH - bPadY - Scale(22), bannerW / 2 + Scale(80), contentH - bPadY - Scale(2)));
 		stLobbyBannerDots->setVisible(showCarousel);
 		if(wLobbyBannerPanel) wLobbyBannerPanel->bringToFront(stLobbyBannerDots);
 	}
@@ -7677,11 +7679,12 @@ void Game::ResizeEconomyScreens() {
 
 		pnlProfInfoLeft->setRelativePosition(irr::core::recti(pad, gridTop, pad + lW, gridTop + availH));
 		{
-			irr::s32 avH = Scale(110);
-			fitImage(imgProfInfoAvatar, lW / 2, Scale(10), lW - Scale(24), avH);
-			irr::s32 txtY = Scale(16) + avH;
-			irr::s32 progH = Scale(124);
-			stProfInfoLeftText->setRelativePosition(irr::core::recti(Scale(14), txtY, lW - Scale(14), availH - progH - Scale(8)));
+			irr::s32 progH = Scale(126);
+			irr::s32 topAreaH = std::max<irr::s32>(Scale(190), availH - progH - Scale(22));
+			irr::s32 avW = std::min<irr::s32>(Scale(185), (lW * 42) / 100);
+			irr::s32 avH = std::min<irr::s32>(Scale(240), topAreaH - Scale(10));
+			fitImage(imgProfInfoAvatar, lW - avW / 2 - Scale(14), Scale(14) + (topAreaH - avH) / 2, avW, avH);
+			stProfInfoLeftText->setRelativePosition(irr::core::recti(Scale(16), Scale(18), lW - avW - Scale(20), availH - progH - Scale(10)));
 			irr::s32 pY = availH - progH;
 			irr::s32 barW = lW - Scale(28);
 			stProfLvlText->setRelativePosition(irr::core::recti(Scale(14), pY, lW - Scale(14), pY + Scale(38)));
@@ -11787,6 +11790,9 @@ static void AniRemoveInputShield() {
 
 static epro::mutex s_dynBannerMutex;
 static std::vector<std::string> s_dynBannerPaths;
+static std::string s_dynAvatarFramePath;
+static std::string s_dynBannerFramePath;
+static irr::video::ITexture* s_texLobbyBannerFrame = nullptr;
 static std::atomic<bool> s_dynBannerDirty{ false };
 static std::atomic<bool> s_dynBannerSyncing{ false };
 
@@ -11856,10 +11862,65 @@ static void SyncLobbyBannersAsync(const std::string& token) {
 						std::remove(delPath.c_str());
 					}
 				}
+				std::string newAvFrame, newBnFrame;
+				if(resp.contains("frames") && resp["frames"].is_object()) {
+					Utils::MakeDirectory(EPRO_TEXT("textures/lobby_frames_cache"));
+					std::set<std::string> keepFrames;
+					auto syncFrame = [&](const char* key, std::string& dst) {
+						if(!resp["frames"].contains(key) || !resp["frames"][key].is_object()) return;
+						const auto& fi = resp["frames"][key];
+						std::string fnm = SafeJsonStr(fi, "name", "");
+						std::string fmd = SafeJsonStr(fi, "md5", "");
+						std::string furl = SafeJsonStr(fi, "url", "");
+						if(fnm.empty() || furl.empty()) return;
+						std::string sfn;
+						for(char ch : fnm) sfn.push_back(((ch>='a'&&ch<='z')||(ch>='A'&&ch<='Z')||(ch>='0'&&ch<='9')||ch=='.'||ch=='_'||ch=='-') ? ch : '_');
+						std::string cf = (fmd.size() >= 8 ? fmd.substr(0, 8) + "_" : "") + sfn;
+						std::string rel = "textures/lobby_frames_cache/" + cf;
+						keepFrames.insert(cf);
+						if(!Utils::FileExists(Utils::ToPathString(rel))) {
+							for(const auto& h : hosts) {
+								auto curl = curl_easy_init();
+								if(!curl) continue;
+								std::string fullUrl = h + furl;
+								std::string bytes;
+								curl_easy_setopt(curl, CURLOPT_URL, fullUrl.c_str());
+								curl_easy_setopt(curl, CURLOPT_CONNECTTIMEOUT, 3L);
+								curl_easy_setopt(curl, CURLOPT_TIMEOUT, 12L);
+								curl_easy_setopt(curl, CURLOPT_SSL_VERIFYPEER, 0L);
+								curl_easy_setopt(curl, CURLOPT_SSL_VERIFYHOST, 0L);
+								curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, NpcHttpCallback);
+								curl_easy_setopt(curl, CURLOPT_WRITEDATA, &bytes);
+								curl_easy_setopt(curl, CURLOPT_USERAGENT, Utils::GetUserAgent().data());
+								curl_easy_setopt(curl, CURLOPT_NOPROXY, "*");
+								long code = 0;
+								auto rc = curl_easy_perform(curl);
+								curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &code);
+								curl_easy_cleanup(curl);
+								if(rc == CURLE_OK && code == 200 && !bytes.empty()) {
+									std::ofstream out(rel, std::ios::binary);
+									if(out) { out.write(bytes.data(), bytes.size()); out.close(); break; }
+								}
+							}
+						}
+						if(Utils::FileExists(Utils::ToPathString(rel))) dst = rel;
+					};
+					syncFrame("avatar", newAvFrame);
+					syncFrame("banner", newBnFrame);
+					for(const auto& f : Utils::FindFiles(EPRO_TEXT("textures/lobby_frames_cache/"), { EPRO_TEXT("png"), EPRO_TEXT("jpg"), EPRO_TEXT("jpeg") })) {
+						std::string fn = Utils::ToUTF8IfNeeded(f);
+						if(keepFrames.find(fn) == keepFrames.end()) {
+							std::string delPath = "textures/lobby_frames_cache/" + fn;
+							std::remove(delPath.c_str());
+						}
+					}
+				}
 				{
 					std::lock_guard<epro::mutex> lk(s_dynBannerMutex);
-					if(orderedPaths != s_dynBannerPaths) {
+					if(orderedPaths != s_dynBannerPaths || newAvFrame != s_dynAvatarFramePath || newBnFrame != s_dynBannerFramePath) {
 						s_dynBannerPaths = std::move(orderedPaths);
+						s_dynAvatarFramePath = std::move(newAvFrame);
+						s_dynBannerFramePath = std::move(newBnFrame);
 						s_dynBannerDirty.store(true);
 					}
 				}
@@ -11983,9 +12044,12 @@ bool Game::MainLoop() {
 			}
 			if(s_dynBannerDirty.exchange(false)) {
 				std::vector<std::string> paths;
+				std::string avF, bnF;
 				{
 					std::lock_guard<epro::mutex> lk(s_dynBannerMutex);
 					paths = s_dynBannerPaths;
+					avF = s_dynAvatarFramePath;
+					bnF = s_dynBannerFramePath;
 				}
 				std::vector<irr::video::ITexture*> nextTex;
 				for(const auto& p : paths) {
@@ -11998,6 +12062,12 @@ bool Game::MainLoop() {
 				}
 				lobbyBannerTextures = std::move(nextTex);
 				lobbyBannerIndex = 0;
+				if(!avF.empty() && imgLobbyAvatarBg) {
+					if(auto* at = driver->getTexture(avF.c_str())) imgLobbyAvatarBg->setImage(at);
+				}
+				if(!bnF.empty()) {
+					s_texLobbyBannerFrame = driver->getTexture(bnF.c_str());
+				}
 				SetLobbyBannerIndex(0);
 				ResizeMainMenuScreen();
 			}
@@ -12272,9 +12342,6 @@ bool Game::MainLoop() {
 		}
 		EnableMaterial2D(true);
 		if(dInfo.isInDuel) {
-			if(wFTSelect && wFTSelect->isVisible()) {
-				driver->draw2DRectangle(irr::video::SColor(255, 11, 15, 25), wFTSelect->getAbsolutePosition());
-			}
 			if(wPosSelect && wPosSelect->isVisible()) {
 				driver->draw2DRectangle(irr::video::SColor(255, 11, 15, 25), wPosSelect->getAbsolutePosition());
 			}
@@ -12609,7 +12676,20 @@ bool Game::MainLoop() {
 						}
 					}
 				}
-				drawNeon(wLobbyBannerPanel, irr::video::SColor(210, 251, 191, 36));
+				if(!lobbyOverlayOpen && wLobbyBannerPanel && wLobbyBannerPanel->isVisible()) {
+					irr::video::ITexture* bnFrame = s_texLobbyBannerFrame;
+					if(!bnFrame) {
+						bnFrame = driver->getTexture("textures/loby_banners.png");
+						if(bnFrame) s_texLobbyBannerFrame = bnFrame;
+					}
+					if(bnFrame) {
+						auto bsz = bnFrame->getOriginalSize();
+						if(bsz.Width > 0 && bsz.Height > 0) {
+							imageManager.draw2DImageFilterScaled(bnFrame, wLobbyBannerPanel->getAbsolutePosition(),
+								irr::core::recti(0, 0, bsz.Width, bsz.Height), nullptr, nullptr, true);
+						}
+					}
+				}
 				drawNeon(wLobbyPlayerCard, irr::video::SColor(180, 56, 189, 248));
 				drawNeon(wLobbyBonusCard, irr::video::SColor(180, 56, 189, 248));
 				drawNeon(wLobbyTop3Card, irr::video::SColor(180, 192, 132, 252));
@@ -12978,7 +13058,7 @@ bool Game::MainLoop() {
 		}
 		if(dInfo.isInDuel) {
 			irr::gui::IGUIElement* duelModals[] = {
-				wCardSelect, wCardDisplay, wQuery, wOptions, wPosSelect, wFTSelect,
+				wCardSelect, wCardDisplay, wQuery, wOptions, wPosSelect,
 				gSettings.window, wHand, wANNumber, wANCard, wANAttribute, wANRace,
 				wMessage, wACMessage, wFileSave, gBot.window
 			};
