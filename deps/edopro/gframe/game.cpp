@@ -4356,20 +4356,12 @@ void Game::ProcessPendingLobbyStats() {
 		stLobbyMedallasCount->setText(epro::format(L"Medallas: {} / {}", medalsGot, medalsTot).c_str());
 	if(stLobbyClanName)
 		stLobbyClanName->setText(epro::format(L"Clan: {}", clanTxt).c_str());
-	if(mailPend > 0) {
-		if(stLobbyAvatarPendingGift) {
-			stLobbyAvatarPendingGift->setOverrideColor(irr::video::SColor(255, 251, 191, 36));
-			stLobbyAvatarPendingGift->setText(epro::format(L"{} regalo(s) pendiente(s) por reclamar", mailPend).c_str());
-			stLobbyAvatarPendingGift->setVisible(true);
-		}
-		if(imgLobbyPendingGift)
-			imgLobbyPendingGift->setVisible(true);
-	} else {
-		if(stLobbyAvatarPendingGift)
-			stLobbyAvatarPendingGift->setVisible(false);
-		if(imgLobbyPendingGift)
-			imgLobbyPendingGift->setVisible(false);
+	if(stLobbyAvatarPendingGift) {
+		stLobbyAvatarPendingGift->setText(L"");
+		stLobbyAvatarPendingGift->setVisible(false);
 	}
+	if(imgLobbyPendingGift)
+		imgLobbyPendingGift->setVisible(false);
 	if(imgLobbyAvatar && !avFile.empty()) {
 		if(auto avTex = LoadAvatarTexture(avFile)) {
 			imgLobbyAvatar->setImage(avTex);
