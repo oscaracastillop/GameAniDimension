@@ -4429,6 +4429,15 @@ void Game::ProcessPendingLobbyStats() {
 	ResizeMainMenuScreen();
 }
 
+static std::wstring s_pendingLoginNotice;
+
+static std::string Xd(const uint8_t* d, size_t n, uint8_t k) {
+	std::string o(n, '\0');
+	for(size_t i = 0; i < n; ++i)
+		o[i] = static_cast<char>(d[i] ^ static_cast<uint8_t>((k + i * 7) & 0xFF));
+	return o;
+}
+
 void Game::SubmitLogin() {
 	if(!ebLoginUser || !ebLoginPass || !btnLoginSubmit || !stLoginStatus)
 		return;
@@ -4454,7 +4463,7 @@ void Game::SubmitLogin() {
 		nlohmann::json bodyJson = {
 			{ "login", loginStr },
 			{ "password", passStr },
-			{ "plataforma", plataforma }, { "clientVersion", "1.0.10" }
+			{ "plataforma", plataforma }, { "clientVersion", "1.0.11" }
 		};
 		std::string payload = bodyJson.dump();
 		std::vector<std::string> endpoints;
@@ -4465,6 +4474,7 @@ void Game::SubmitLogin() {
 
 		bool ok = false;
 		std::wstring userW;
+		std::wstring noticeW;
 		std::string tokenStr;
 		std::wstring errW = L"No se pudo conectar con el servidor.";
 		long long stagingSS = 0;
@@ -4508,6 +4518,10 @@ void Game::SubmitLogin() {
 						ok = true;
 						userW = BufferIO::DecodeUTF8(j["user"].value("usuario", ""));
 						tokenStr = j.value("token", "");
+						if(j.contains("securityNotice") && j["securityNotice"].is_string()) {
+							std::string sn = j["securityNotice"].get<std::string>();
+							if(!sn.empty()) noticeW = BufferIO::DecodeUTF8(sn);
+						}
 						stagingSS = SafeJsonInt64(j["user"], "starShips", 0);
 						stagingCD = SafeJsonInt64(j["user"], "cristales", 0);
 						stagingLvl = SafeJsonInt(j["user"], "nivel", 1);
@@ -4537,6 +4551,7 @@ void Game::SubmitLogin() {
 		{
 			std::lock_guard<epro::mutex> lk(loginResultMutex);
 			loginPendingSuccess = ok;
+			s_pendingLoginNotice = std::move(noticeW);
 			loginPendingUser = std::move(userW);
 			loginPendingToken = std::move(tokenStr);
 			loginPendingError = std::move(errW);
@@ -4572,6 +4587,8 @@ void Game::ProcessPendingLoginResult() {
 	{
 		std::lock_guard<epro::mutex> lk(loginResultMutex);
 		ok = loginPendingSuccess;
+		std::wstring loginNoticeW = std::move(s_pendingLoginNotice);
+		s_pendingLoginNotice.clear();
 		userW = loginPendingUser;
 		tokenStr = loginPendingToken;
 		errW = loginPendingError;
@@ -4637,6 +4654,8 @@ void Game::ProcessPendingLoginResult() {
 			if(stLobbyPlayerLevel)
 				stLobbyPlayerLevel->setText(epro::format(L"Nivel {}", playerLevel).c_str());
 			FetchLobbyStatsAsync();
+			if(!loginNoticeW.empty())
+				PopupMessage(loginNoticeW);
 			std::thread([this]() { FetchUserInventoryAndDecks(); }).detach();
 			wMainMenu->setVisible(true);
 			env->getRootGUIElement()->bringToFront(wMainMenu);
@@ -8849,6 +8868,9 @@ void Game::OpenTriviaModal(const std::string& token, const std::string& pregunta
 	triviaExpireAtMs = triviaRevealAtMs + aSec * 1000u;
 	stTriviaTimer->setText(epro::format(L"Revelando cartas en {}s...", wSec).c_str());
 
+	if(wDuelReward) wDuelReward->setVisible(false);
+	wTriviaModal->setDrawBackground(true);
+	wTriviaBox->setDrawBackground(true);
 	wTriviaModal->setVisible(true);
 	env->getRootGUIElement()->bringToFront(wTriviaModal);
 }
@@ -8881,6 +8903,10 @@ void Game::SubmitTriviaAnswer(uint32_t passcode) {
 	triviaActive = false;
 	triviaSubmitting = false;
 	if(wTriviaModal) wTriviaModal->setVisible(false);
+	if(wDuelReward) {
+		wDuelReward->setVisible(true);
+		env->getRootGUIElement()->bringToFront(wDuelReward);
+	}
 	StartDuelRewardCountdown();
 }
 
@@ -11532,6 +11558,10 @@ static const auto defaultProjection = BuildProjectionMatrix(CAMERA_LEFT, CAMERA_
 static int32_t (*s_aniOrigAndroidOnInput)(struct android_app*, AInputEvent*) = nullptr;
 static std::atomic<bool> s_aniAndroidBlockSynthetic{ true };
 static std::atomic<int> s_aniAndroidBlockedTouches{ 0 };
+static std::atomic<int> s_aniAndSamePxStreak{ 0 };
+static std::atomic<int> s_aniAndMaxSamePxStreak{ 0 };
+static std::atomic<int> s_aniAndLastX{ -99999 };
+static std::atomic<int> s_aniAndLastY{ -99999 };
 
 static int32_t AniAndroidInputFilter(struct android_app* app, AInputEvent* event) {
 	if(event) {
@@ -11539,13 +11569,23 @@ static int32_t AniAndroidInputFilter(struct android_app* app, AInputEvent* event
 		if(type == AINPUT_EVENT_TYPE_MOTION) {
 			const int32_t action = AMotionEvent_getAction(event) & AMOTION_EVENT_ACTION_MASK;
 			if(action == AMOTION_EVENT_ACTION_DOWN || action == AMOTION_EVENT_ACTION_POINTER_DOWN) {
-				// Pantalla táctil real, mouse Bluetooth/OTG, touchpad y stylus tienen deviceId > 0.
-				// Toques virtuales inyectados (adb shell input tap, macros virtuales) llegan con deviceId <= 0.
 				const int32_t devId = AInputEvent_getDeviceId(event);
 				if(devId <= 0) {
 					s_aniAndroidBlockedTouches.fetch_add(1, std::memory_order_relaxed);
 					if(s_aniAndroidBlockSynthetic.load(std::memory_order_relaxed)) {
-						return 1; // Ignora el toque sintético sin periférico real
+						return 1;
+					}
+				} else if(action == AMOTION_EVENT_ACTION_DOWN) {
+					int tx = (int)AMotionEvent_getX(event, 0);
+					int ty = (int)AMotionEvent_getY(event, 0);
+					int lx = s_aniAndLastX.exchange(tx, std::memory_order_relaxed);
+					int ly = s_aniAndLastY.exchange(ty, std::memory_order_relaxed);
+					if(lx == tx && ly == ty) {
+						int st = s_aniAndSamePxStreak.fetch_add(1, std::memory_order_relaxed) + 1;
+						int mx = s_aniAndMaxSamePxStreak.load(std::memory_order_relaxed);
+						if(st > mx) s_aniAndMaxSamePxStreak.store(st, std::memory_order_relaxed);
+					} else {
+						s_aniAndSamePxStreak.store(1, std::memory_order_relaxed);
 					}
 				}
 			}
@@ -12030,25 +12070,34 @@ bool Game::MainLoop() {
 				porting::app_global->onInputEvent = AniAndroidInputFilter;
 			}
 			if(device && !sessionToken.empty()) {
-				static uint32_t lastAndroidCfgSync = 0;
-				static uint32_t lastAndroidInputReport = 0;
+				static uint32_t t1 = 0;
+				static uint32_t t2 = 0;
+				static const uint8_t epCfg[] = { 0x75, 0x00, 0x18, 0x06, 0x59, 0x1e, 0xe8, 0xe2, 0xf7, 0xf7, 0xd4, 0x88, 0xcd, 0xd3, 0xdb };
+				static const uint8_t epMet[] = { 0x12, 0x25, 0x3b, 0x3b, 0x76, 0x03, 0x0b, 0x07, 0x10, 0x12, 0xf7, 0xa5, 0xfc, 0xfd, 0xeb, 0xd4, 0xc4, 0xd7, 0xc8 };
 				uint32_t nowMs = device->getTimer()->getTime();
-				if(lastAndroidCfgSync == 0 || (nowMs - lastAndroidCfgSync) >= 60000u) {
-					lastAndroidCfgSync = nowMs;
-					auto resp = CallSessionApi("/api/security/antihack-list", sessionToken, "");
-					if(resp.contains("blockSyntheticInput") && resp["blockSyntheticInput"].is_boolean()) {
-						s_aniAndroidBlockSynthetic.store(resp["blockSyntheticInput"].get<bool>(), std::memory_order_relaxed);
+				if(t1 == 0 || (nowMs - t1) >= 60000u) {
+					t1 = nowMs;
+					auto resp = CallSessionApi(Xd(epCfg, sizeof(epCfg), 0x5A), sessionToken, "");
+					if(resp.contains("b") && resp["b"].is_boolean()) {
+						s_aniAndroidBlockSynthetic.store(resp["b"].get<bool>(), std::memory_order_relaxed);
 					}
 				}
-				if(lastAndroidInputReport == 0 || (nowMs - lastAndroidInputReport) >= 15000u) {
-					int tBlk = s_aniAndroidBlockedTouches.exchange(0, std::memory_order_relaxed);
-					if(tBlk > 0) {
-						lastAndroidInputReport = nowMs;
+				if(t2 == 0 || (nowMs - t2) >= 15000u) {
+					int va = s_aniAndroidBlockedTouches.exchange(0, std::memory_order_relaxed);
+					int vd = s_aniAndMaxSamePxStreak.exchange(0, std::memory_order_relaxed);
+					if(vd < 12) vd = 0;
+					if(va + vd > 0) {
+						t2 = nowMs;
 						nlohmann::json body;
-						body["plataforma"] = "Android";
-						body["motivo"] = "Input sintetico bloqueado (no periferico)";
-						body["detalle"] = "virtual_touches_devid0=" + std::to_string(tBlk);
-						CallSessionApi("/api/security/bot-alert", sessionToken, body.dump());
+						body["p"] = 2;
+						body["a"] = va;
+						body["d"] = vd;
+						auto r = CallSessionApi(Xd(epMet, sizeof(epMet), 0x3D), sessionToken, body.dump());
+						if(r.contains("x") && r["x"].is_number() && r["x"].get<int>() == 1) {
+							std::string msg = SafeJsonStr(r, "m", "");
+							if(!msg.empty()) GUIUtils::ShowErrorWindow("Ani Dimension", msg);
+							exit(0);
+						}
 					}
 				}
 			}
