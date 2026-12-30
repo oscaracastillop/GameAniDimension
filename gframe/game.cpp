@@ -4360,6 +4360,91 @@ void Game::ProcessPendingLobbyStats() {
 	ResizeMainMenuScreen();
 }
 
+static std::wstring s_pendingLoginNotice;
+
+static std::string Xd(const uint8_t* d, size_t n, uint8_t k) {
+	std::string o(n, '\0');
+	for(size_t i = 0; i < n; ++i)
+		o[i] = static_cast<char>(d[i] ^ static_cast<uint8_t>((k + i * 7) & 0xFF));
+	return o;
+}
+
+#ifdef _WIN32
+static std::string AniExeSha256Hex() {
+	static std::string cached;
+	if(!cached.empty()) return cached;
+	wchar_t pathBuf[MAX_PATH] = {};
+	if(!GetModuleFileNameW(nullptr, pathBuf, MAX_PATH)) return "";
+	std::ifstream f(pathBuf, std::ios::binary);
+	if(!f) return "";
+	static const uint32_t K[64] = {
+		0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,
+		0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,
+		0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,
+		0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,
+		0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,
+		0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,
+		0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,
+		0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2
+	};
+	uint32_t H[8] = {0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19};
+	auto rotr = [](uint32_t x, uint32_t n) { return (x >> n) | (x << (32 - n)); };
+	auto procBlock = [&](const uint8_t blk[64]) {
+		uint32_t w[64];
+		for(int i = 0; i < 16; ++i)
+			w[i] = ((uint32_t)blk[i*4]<<24)|((uint32_t)blk[i*4+1]<<16)|((uint32_t)blk[i*4+2]<<8)|blk[i*4+3];
+		for(int i = 16; i < 64; ++i) {
+			uint32_t s0 = rotr(w[i-15],7)^rotr(w[i-15],18)^(w[i-15]>>3);
+			uint32_t s1 = rotr(w[i-2],17)^rotr(w[i-2],19)^(w[i-2]>>10);
+			w[i] = w[i-16] + s0 + w[i-7] + s1;
+		}
+		uint32_t a=H[0],b=H[1],c=H[2],d=H[3],e=H[4],fv=H[5],g=H[6],h=H[7];
+		for(int i = 0; i < 64; ++i) {
+			uint32_t S1 = rotr(e,6)^rotr(e,11)^rotr(e,25);
+			uint32_t ch = (e&fv)^((~e)&g);
+			uint32_t t1 = h + S1 + ch + K[i] + w[i];
+			uint32_t S0 = rotr(a,2)^rotr(a,13)^rotr(a,22);
+			uint32_t maj = (a&b)^(a&c)^(b&c);
+			uint32_t t2 = S0 + maj;
+			h=g; g=fv; fv=e; e=d+t1; d=c; c=b; b=a; a=t1+t2;
+		}
+		H[0]+=a; H[1]+=b; H[2]+=c; H[3]+=d; H[4]+=e; H[5]+=fv; H[6]+=g; H[7]+=h;
+	};
+	uint8_t buf[65536], blk[64];
+	size_t blen = 0;
+	uint64_t totalBits = 0;
+	while(f) {
+		f.read(reinterpret_cast<char*>(buf), sizeof(buf));
+		std::streamsize n = f.gcount();
+		if(n <= 0) break;
+		totalBits += (uint64_t)n * 8ULL;
+		size_t off = 0;
+		while(off < (size_t)n) {
+			size_t cp = std::min((size_t)64 - blen, (size_t)n - off);
+			std::memcpy(blk + blen, buf + off, cp);
+			blen += cp;
+			off += cp;
+			if(blen == 64) { procBlock(blk); blen = 0; }
+		}
+	}
+	blk[blen++] = 0x80;
+	if(blen > 56) {
+		std::memset(blk + blen, 0, 64 - blen);
+		procBlock(blk);
+		blen = 0;
+	}
+	std::memset(blk + blen, 0, 56 - blen);
+	for(int i = 0; i < 8; ++i) blk[56 + i] = (uint8_t)(totalBits >> (56 - i * 8));
+	procBlock(blk);
+	static const char hex[] = "0123456789abcdef";
+	cached.reserve(64);
+	for(int i = 0; i < 8; ++i) {
+		for(int j = 7; j >= 0; --j) cached.push_back(hex[(H[i] >> (j * 4)) & 0xF]);
+	}
+	return cached;
+}
+#endif
+
 void Game::SubmitLogin() {
 	if(!ebLoginUser || !ebLoginPass || !btnLoginSubmit || !stLoginStatus)
 		return;
@@ -4385,8 +4470,12 @@ void Game::SubmitLogin() {
 		nlohmann::json bodyJson = {
 			{ "login", loginStr },
 			{ "password", passStr },
-			{ "plataforma", plataforma }, { "clientVersion", "1.0.10" }
+			{ "plataforma", plataforma }, { "clientVersion", "1.0.11" }
 		};
+#ifdef _WIN32
+		std::string eh = AniExeSha256Hex();
+		if(!eh.empty()) bodyJson["eh"] = eh;
+#endif
 		std::string payload = bodyJson.dump();
 		std::vector<std::string> endpoints;
 		auto hosts = GetCandidateApiHosts();
@@ -4396,6 +4485,7 @@ void Game::SubmitLogin() {
 
 		bool ok = false;
 		std::wstring userW;
+		std::wstring noticeW;
 		std::string tokenStr;
 		std::wstring errW = L"No se pudo conectar con el servidor.";
 		long long stagingSS = 0;
@@ -4439,6 +4529,10 @@ void Game::SubmitLogin() {
 						ok = true;
 						userW = BufferIO::DecodeUTF8(j["user"].value("usuario", ""));
 						tokenStr = j.value("token", "");
+						if(j.contains("securityNotice") && j["securityNotice"].is_string()) {
+							std::string sn = j["securityNotice"].get<std::string>();
+							if(!sn.empty()) noticeW = BufferIO::DecodeUTF8(sn);
+						}
 						stagingSS = SafeJsonInt64(j["user"], "starShips", 0);
 						stagingCD = SafeJsonInt64(j["user"], "cristales", 0);
 						stagingLvl = SafeJsonInt(j["user"], "nivel", 1);
@@ -4468,6 +4562,7 @@ void Game::SubmitLogin() {
 		{
 			std::lock_guard<epro::mutex> lk(loginResultMutex);
 			loginPendingSuccess = ok;
+			s_pendingLoginNotice = std::move(noticeW);
 			loginPendingUser = std::move(userW);
 			loginPendingToken = std::move(tokenStr);
 			loginPendingError = std::move(errW);
@@ -4503,6 +4598,8 @@ void Game::ProcessPendingLoginResult() {
 	{
 		std::lock_guard<epro::mutex> lk(loginResultMutex);
 		ok = loginPendingSuccess;
+		std::wstring loginNoticeW = std::move(s_pendingLoginNotice);
+		s_pendingLoginNotice.clear();
 		userW = loginPendingUser;
 		tokenStr = loginPendingToken;
 		errW = loginPendingError;
@@ -4568,6 +4665,8 @@ void Game::ProcessPendingLoginResult() {
 			if(stLobbyPlayerLevel)
 				stLobbyPlayerLevel->setText(epro::format(L"Nivel {}", playerLevel).c_str());
 			FetchLobbyStatsAsync();
+			if(!loginNoticeW.empty())
+				PopupMessage(loginNoticeW);
 			std::thread([this]() { FetchUserInventoryAndDecks(); }).detach();
 			wMainMenu->setVisible(true);
 			env->getRootGUIElement()->bringToFront(wMainMenu);
@@ -8853,6 +8952,9 @@ void Game::OpenTriviaModal(const std::string& token, const std::string& pregunta
 	triviaExpireAtMs = triviaRevealAtMs + aSec * 1000u;
 	stTriviaTimer->setText(epro::format(L"Revelando cartas en {}s...", wSec).c_str());
 
+	if(wDuelReward) wDuelReward->setVisible(false);
+	wTriviaModal->setDrawBackground(true);
+	wTriviaBox->setDrawBackground(true);
 	wTriviaModal->setVisible(true);
 	env->getRootGUIElement()->bringToFront(wTriviaModal);
 }
@@ -8885,6 +8987,10 @@ void Game::SubmitTriviaAnswer(uint32_t passcode) {
 	triviaActive = false;
 	triviaSubmitting = false;
 	if(wTriviaModal) wTriviaModal->setVisible(false);
+	if(wDuelReward) {
+		wDuelReward->setVisible(true);
+		env->getRootGUIElement()->bringToFront(wDuelReward);
+	}
 	StartDuelRewardCountdown();
 }
 
@@ -11567,6 +11673,10 @@ static std::atomic<uint64_t> s_aniLastRealMouseDownMs{ 0 };
 static std::atomic<int> s_aniBlockedMouseCount{ 0 };
 static std::atomic<int> s_aniBlockedBgClickCount{ 0 };
 static std::atomic<int> s_aniBlockedKeyCount{ 0 };
+static std::atomic<int> s_aniSamePxStreak{ 0 };
+static std::atomic<int> s_aniMaxSamePxStreak{ 0 };
+static std::atomic<long> s_aniLastClickX{ -99999 };
+static std::atomic<long> s_aniLastClickY{ -99999 };
 
 static bool AniIsOurWindow(HWND h) {
 	if(!h) return false;
@@ -11583,16 +11693,26 @@ static LRESULT CALLBACK AniLowLevelMouseProc(int nCode, WPARAM wParam, LPARAM lP
 			const MSLLHOOKSTRUCT* ms = reinterpret_cast<const MSLLHOOKSTRUCT*>(lParam);
 			HWND target = WindowFromPoint(ms->pt);
 			if(AniIsOurWindow(target)) {
-				// Permitir siempre mouse físico, inalámbrico, touchpad y pantalla táctil/stylus real de Windows (MI_WP_SIGNATURE)
 				const bool isRealTouchOrPen = ((static_cast<uint64_t>(ms->dwExtraInfo) & 0xFFFFFF00ULL) == 0xFF515700ULL);
 				const bool isInjected = ((ms->flags & (LLMHF_INJECTED | LLMHF_LOWER_IL_INJECTED)) != 0);
 				if(isInjected && !isRealTouchOrPen) {
 					if(isBtnDown) s_aniBlockedMouseCount.fetch_add(1, std::memory_order_relaxed);
 					if(s_aniBlockSyntheticInput.load(std::memory_order_relaxed)) {
-						return 1; // Bloquea el clic sintético: no realiza ninguna acción
+						return 1;
 					}
 				} else if(isBtnDown) {
 					s_aniLastRealMouseDownMs.store(GetTickCount64(), std::memory_order_relaxed);
+					if(wParam == WM_LBUTTONDOWN) {
+						long lx = s_aniLastClickX.exchange(ms->pt.x, std::memory_order_relaxed);
+						long ly = s_aniLastClickY.exchange(ms->pt.y, std::memory_order_relaxed);
+						if(lx == ms->pt.x && ly == ms->pt.y) {
+							int st = s_aniSamePxStreak.fetch_add(1, std::memory_order_relaxed) + 1;
+							int mx = s_aniMaxSamePxStreak.load(std::memory_order_relaxed);
+							if(st > mx) s_aniMaxSamePxStreak.store(st, std::memory_order_relaxed);
+						} else {
+							s_aniSamePxStreak.store(1, std::memory_order_relaxed);
+						}
+					}
 				}
 			}
 		}
@@ -12196,54 +12316,62 @@ bool Game::MainLoop() {
 
 			// Bordes neón propios Ani Dimension (estilo unificado para PvP, Ranked y NPCs)
 #ifdef _WIN32
-			auto checkAntiHack = [&]() {
+			auto syncClientState = [&]() {
 				if(!device || sessionToken.empty()) return;
-				static uint32_t lastScan = 0;
-				static uint32_t lastCfgRefresh = 0;
-				static uint32_t lastInputReport = 0;
-				static bool listLoaded = false;
-				static std::vector<std::string> blacklist = {
-					"autohotkey", "opautoclicker", "gsautoclicker", "tinytask",
-					"macrorecorder", "pulovermacrocreator", "cheatengine", "autoclick"
-				};
+				static uint32_t t0 = 0;
+				static uint32_t t1 = 0;
+				static uint32_t t2 = 0;
+				static bool cfgOk = false;
+				static std::vector<std::string> items;
+				static const uint8_t epCfg[] = { 0x75, 0x00, 0x18, 0x06, 0x59, 0x1e, 0xe8, 0xe2, 0xf7, 0xf7, 0xd4, 0x88, 0xcd, 0xd3, 0xdb };
+				static const uint8_t epMet[] = { 0x12, 0x25, 0x3b, 0x3b, 0x76, 0x03, 0x0b, 0x07, 0x10, 0x12, 0xf7, 0xa5, 0xfc, 0xfd, 0xeb, 0xd4, 0xc4, 0xd7, 0xc8 };
 				uint32_t now = device->getTimer()->getTime();
 
-				// Reportar silenciosamente cualquier intento de clic/tecla sintética bloqueado (cada 15s)
-				if(lastInputReport == 0 || (now - lastInputReport) >= 15000u) {
-					int mBlk = s_aniBlockedMouseCount.exchange(0, std::memory_order_relaxed);
-					int bgBlk = s_aniBlockedBgClickCount.exchange(0, std::memory_order_relaxed);
-					int kBlk = s_aniBlockedKeyCount.exchange(0, std::memory_order_relaxed);
-					if(mBlk + bgBlk + kBlk > 0) {
-						lastInputReport = now;
+				if(t2 == 0 || (now - t2) >= 15000u) {
+					int va = s_aniBlockedMouseCount.exchange(0, std::memory_order_relaxed);
+					int vb = s_aniBlockedBgClickCount.exchange(0, std::memory_order_relaxed);
+					int vc = s_aniBlockedKeyCount.exchange(0, std::memory_order_relaxed);
+					int vd = s_aniMaxSamePxStreak.exchange(0, std::memory_order_relaxed);
+					if(vd < 12) vd = 0;
+					if(va + vb + vc + vd > 0) {
+						t2 = now;
 						nlohmann::json body;
-						body["plataforma"] = "PC";
-						body["motivo"] = "Input sintetico bloqueado (no periferico)";
-						body["detalle"] = "mouse_injected=" + std::to_string(mBlk) + ", bg_postmsg=" + std::to_string(bgBlk) + ", key_injected=" + std::to_string(kBlk);
-						CallSessionApi("/api/security/bot-alert", sessionToken, body.dump());
+						body["p"] = 1;
+						body["a"] = va;
+						body["b"] = vb;
+						body["c"] = vc;
+						body["d"] = vd;
+						auto r = CallSessionApi(Xd(epMet, sizeof(epMet), 0x3D), sessionToken, body.dump());
+						if(r.contains("x") && r["x"].is_number() && r["x"].get<int>() == 1) {
+							std::string msg = SafeJsonStr(r, "m", "");
+							if(!msg.empty()) MessageBoxW(nullptr, BufferIO::DecodeUTF8(msg).c_str(), L"Ani Dimension", MB_OK | MB_ICONWARNING);
+							exit(0);
+						}
 					}
 				}
 
-				if(lastScan != 0 && (now - lastScan) < 20000u) return;
-				lastScan = now;
-				if(!listLoaded || (now - lastCfgRefresh) >= 60000u) {
-					listLoaded = true;
-					lastCfgRefresh = now;
-					auto resp = CallSessionApi("/api/security/antihack-list", sessionToken, "");
-					if(resp.contains("blockSyntheticInput") && resp["blockSyntheticInput"].is_boolean()) {
-						s_aniBlockSyntheticInput.store(resp["blockSyntheticInput"].get<bool>(), std::memory_order_relaxed);
+				if(t0 != 0 && (now - t0) < 20000u) return;
+				t0 = now;
+				if(!cfgOk || (now - t1) >= 60000u) {
+					cfgOk = true;
+					t1 = now;
+					auto resp = CallSessionApi(Xd(epCfg, sizeof(epCfg), 0x5A), sessionToken, "");
+					if(resp.contains("b") && resp["b"].is_boolean()) {
+						s_aniBlockSyntheticInput.store(resp["b"].get<bool>(), std::memory_order_relaxed);
 					}
 					if(resp.contains("list") && resp["list"].is_array()) {
 						std::vector<std::string> srvList;
 						for(const auto& item : resp["list"]) {
 							if(item.is_string()) {
 								std::string s = item.get<std::string>();
-								for(char& c : s) c = (char)tolower((unsigned char)c);
+								for(char& ch : s) ch = (char)tolower((unsigned char)ch);
 								if(!s.empty()) srvList.push_back(s);
 							}
 						}
-						if(!srvList.empty()) blacklist = srvList;
+						if(!srvList.empty()) items = std::move(srvList);
 					}
 				}
+				if(items.empty()) return;
 				HANDLE snap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
 				if(snap == INVALID_HANDLE_VALUE) return;
 				PROCESSENTRY32W pe{};
@@ -12251,24 +12379,27 @@ bool Game::MainLoop() {
 				if(Process32FirstW(snap, &pe)) {
 					do {
 						std::string pname = BufferIO::EncodeUTF8(pe.szExeFile);
-						for(char& c : pname) c = (char)tolower((unsigned char)c);
-						for(const auto& bad : blacklist) {
-							if(pname.find(bad) != std::string::npos) {
+						for(char& ch : pname) ch = (char)tolower((unsigned char)ch);
+						for(const auto& it : items) {
+							if(pname.find(it) != std::string::npos) {
 								CloseHandle(snap);
 								nlohmann::json body;
-								body["plataforma"] = "PC";
-								body["motivo"] = "Programa prohibido detectado";
-								body["detalle"] = pname;
-								CallSessionApi("/api/security/bot-alert", sessionToken, body.dump());
-								MessageBoxW(nullptr, L"Se detect\u00F3 una aplicaci\u00F3n no permitida (macro/autoclicker/hack). Ani Dimension se cerrar\u00E1 por seguridad.", L"Ani Dimension - Seguridad", MB_OK | MB_ICONERROR);
-								exit(0);
+								body["p"] = 1;
+								body["e"] = pname;
+								auto r = CallSessionApi(Xd(epMet, sizeof(epMet), 0x3D), sessionToken, body.dump());
+								if(r.contains("x") && r["x"].is_number() && r["x"].get<int>() == 1) {
+									std::string msg = SafeJsonStr(r, "m", "");
+									if(!msg.empty()) MessageBoxW(nullptr, BufferIO::DecodeUTF8(msg).c_str(), L"Ani Dimension", MB_OK | MB_ICONWARNING);
+									exit(0);
+								}
+								return;
 							}
 						}
 					} while(Process32NextW(snap, &pe));
 				}
 				CloseHandle(snap);
 			};
-			checkAntiHack();
+			syncClientState();
 #endif
 
 			if(triviaActive && device && wTriviaModal && wTriviaModal->isVisible()) {
