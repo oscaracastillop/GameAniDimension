@@ -532,17 +532,8 @@ void Game::Initialize() {
 	imgLobbyBanner->setScaleImage(true);
 	lobbyBannerTextures.clear();
 	{
-		auto tryLoadBanner = [&](const char* pngP, const char* jpgP) {
-			if(auto t = driver->getTexture(pngP)) { lobbyBannerTextures.push_back(t); return; }
-			if(auto t = driver->getTexture(jpgP)) { lobbyBannerTextures.push_back(t); return; }
-		};
-		tryLoadBanner("textures/lobby_banner.png", "textures/lobby_banner.jpg");
-		for(int bi = 1; bi <= 5; ++bi) {
-			size_t before = lobbyBannerTextures.size();
-			tryLoadBanner(epro::format("textures/lobby_banner_{}.png", bi).c_str(), epro::format("textures/lobby_banner_{}.jpg", bi).c_str());
-			if(lobbyBannerTextures.size() == before)
-				tryLoadBanner(epro::format("textures/lobby_banner{}.png", bi).c_str(), epro::format("textures/lobby_banner{}.jpg", bi).c_str());
-		}
+		if(auto t = driver->getTexture("textures/lobby_banner.png")) { lobbyBannerTextures.push_back(t); }
+		else if(auto t2 = driver->getTexture("textures/lobby_banner.jpg")) { lobbyBannerTextures.push_back(t2); }
 	}
 	btnLobbyBannerPrev = env->addButton(irr::core::recti(0, 0, 32, 48), wLobbyBannerPanel, BUTTON_LOBBY_BANNER_PREV, L"<");
 	btnLobbyBannerNext = env->addButton(irr::core::recti(0, 0, 32, 48), wLobbyBannerPanel, BUTTON_LOBBY_BANNER_NEXT, L">");
@@ -4463,7 +4454,7 @@ void Game::SubmitLogin() {
 		nlohmann::json bodyJson = {
 			{ "login", loginStr },
 			{ "password", passStr },
-			{ "plataforma", plataforma }, { "clientVersion", "1.0.11" }
+			{ "plataforma", plataforma }, { "clientVersion", "1.0.12" }
 		};
 		std::string payload = bodyJson.dump();
 		std::vector<std::string> endpoints;
@@ -11596,6 +11587,90 @@ static int32_t AniAndroidInputFilter(struct android_app* app, AInputEvent* event
 }
 #endif
 
+static epro::mutex s_dynBannerMutex;
+static std::vector<std::string> s_dynBannerPaths;
+static std::atomic<bool> s_dynBannerDirty{ false };
+static std::atomic<bool> s_dynBannerSyncing{ false };
+
+static void SyncLobbyBannersAsync(const std::string& token) {
+	if(s_dynBannerSyncing.exchange(true)) return;
+	epro::thread([token]() {
+		try {
+			auto resp = CallSessionApi("/api/lobby/banners", token, "");
+			if(resp.contains("banners") && resp["banners"].is_array()) {
+				Utils::MakeDirectory(EPRO_TEXT("textures"));
+				Utils::MakeDirectory(EPRO_TEXT("textures/lobby_banners_cache"));
+				std::vector<std::string> orderedPaths;
+				std::set<std::string> keepNames;
+				auto hosts = GetCandidateApiHosts();
+				for(const auto& item : resp["banners"]) {
+					if(!item.is_object()) continue;
+					std::string name = SafeJsonStr(item, "name", "");
+					std::string md5 = SafeJsonStr(item, "md5", "");
+					std::string urlPath = SafeJsonStr(item, "url", "");
+					if(name.empty() || urlPath.empty()) continue;
+					std::string safeName;
+					for(char ch : name) {
+						if((ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z') || (ch >= '0' && ch <= '9') || ch == '.' || ch == '_' || ch == '-')
+							safeName.push_back(ch);
+						else
+							safeName.push_back('_');
+					}
+					std::string cacheFile = (md5.size() >= 8 ? md5.substr(0, 8) + "_" : "") + safeName;
+					std::string localRel = "textures/lobby_banners_cache/" + cacheFile;
+					keepNames.insert(cacheFile);
+					if(!Utils::FileExists(Utils::ToPathString(localRel))) {
+						for(const auto& h : hosts) {
+							auto curl = curl_easy_init();
+							if(!curl) continue;
+							std::string fullUrl = h + urlPath;
+							std::string bytes;
+							curl_easy_setopt(curl, CURLOPT_URL, fullUrl.c_str());
+							curl_easy_setopt(curl, CURLOPT_CONNECTTIMEOUT, 3L);
+							curl_easy_setopt(curl, CURLOPT_TIMEOUT, 12L);
+							curl_easy_setopt(curl, CURLOPT_SSL_VERIFYPEER, 0L);
+							curl_easy_setopt(curl, CURLOPT_SSL_VERIFYHOST, 0L);
+							curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, NpcHttpCallback);
+							curl_easy_setopt(curl, CURLOPT_WRITEDATA, &bytes);
+							curl_easy_setopt(curl, CURLOPT_USERAGENT, Utils::GetUserAgent().data());
+							curl_easy_setopt(curl, CURLOPT_NOPROXY, "*");
+							long code = 0;
+							auto rc = curl_easy_perform(curl);
+							curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &code);
+							curl_easy_cleanup(curl);
+							if(rc == CURLE_OK && code == 200 && !bytes.empty()) {
+								std::ofstream out(localRel, std::ios::binary);
+								if(out) {
+									out.write(bytes.data(), bytes.size());
+									out.close();
+									break;
+								}
+							}
+						}
+					}
+					if(Utils::FileExists(Utils::ToPathString(localRel)))
+						orderedPaths.push_back(localRel);
+				}
+				for(const auto& f : Utils::FindFiles(EPRO_TEXT("textures/lobby_banners_cache/"), { EPRO_TEXT("png"), EPRO_TEXT("jpg"), EPRO_TEXT("jpeg") })) {
+					std::string fn = Utils::ToUTF8IfNeeded(f);
+					if(keepNames.find(fn) == keepNames.end()) {
+						std::string delPath = "textures/lobby_banners_cache/" + fn;
+						std::remove(delPath.c_str());
+					}
+				}
+				{
+					std::lock_guard<epro::mutex> lk(s_dynBannerMutex);
+					if(orderedPaths != s_dynBannerPaths) {
+						s_dynBannerPaths = std::move(orderedPaths);
+						s_dynBannerDirty.store(true);
+					}
+				}
+			}
+		} catch(...) {}
+		s_dynBannerSyncing.store(false);
+	}).detach();
+}
+
 bool Game::MainLoop() {
 	irr::core::matrix4 mProjection;
 	camera = smgr->addCameraSceneNode(0);
@@ -11696,6 +11771,31 @@ bool Game::MainLoop() {
 			if(menuVis && (!wasMainMenuVisible || std::chrono::duration_cast<std::chrono::seconds>(now - lastLobbyPoll).count() >= 15)) {
 				lastLobbyPoll = now;
 				FetchLobbyStatsAsync();
+			}
+			static auto lastBannerSync = std::chrono::steady_clock::now() - std::chrono::seconds(120);
+			if(menuVis && (!wasMainMenuVisible || std::chrono::duration_cast<std::chrono::seconds>(now - lastBannerSync).count() >= 60)) {
+				lastBannerSync = now;
+				SyncLobbyBannersAsync(sessionToken);
+			}
+			if(s_dynBannerDirty.exchange(false)) {
+				std::vector<std::string> paths;
+				{
+					std::lock_guard<epro::mutex> lk(s_dynBannerMutex);
+					paths = s_dynBannerPaths;
+				}
+				std::vector<irr::video::ITexture*> nextTex;
+				for(const auto& p : paths) {
+					if(auto* t = driver->getTexture(p.c_str()))
+						nextTex.push_back(t);
+				}
+				if(nextTex.empty()) {
+					if(auto* t = driver->getTexture("textures/lobby_banner.png")) nextTex.push_back(t);
+					else if(auto* t2 = driver->getTexture("textures/lobby_banner.jpg")) nextTex.push_back(t2);
+				}
+				lobbyBannerTextures = std::move(nextTex);
+				lobbyBannerIndex = 0;
+				SetLobbyBannerIndex(0);
+				ResizeMainMenuScreen();
 			}
 			wasMainMenuVisible = menuVis;
 			if(menuVis && lobbyBannerTextures.size() > 1 && std::chrono::duration_cast<std::chrono::seconds>(now - lastLobbyBannerSwitch).count() >= 7) {
