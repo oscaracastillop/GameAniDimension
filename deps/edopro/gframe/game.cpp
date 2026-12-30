@@ -3750,27 +3750,27 @@ void Game::ResizeMainMenuScreen() {
 		wLobbyBannerPanel->setRelativePosition(irr::core::recti(bannerX, contentY, bannerX + bannerW, contentY + contentH));
 		wLobbyBannerPanel->setVisible(true);
 	}
-	const int bPadL = std::max(Scale(24), bannerW * 85 / 1000);
-	const int bPadR = std::max(Scale(28), bannerW * 105 / 1000);
-	const int bPadY = std::max(Scale(24), contentH * 100 / 1000);
+	const int equalPad = std::max(Scale(12), std::min(bannerW, contentH) * 22 / 1000);
+	const int bPadX = bannerW * 45 / 1000 + equalPad;
+	const int bPadY = contentH * 65 / 1000 + equalPad;
 	if(imgLobbyBanner) {
-		imgLobbyBanner->setRelativePosition(irr::core::recti(bPadL, bPadY, bannerW - bPadR, contentH - bPadY));
+		imgLobbyBanner->setRelativePosition(irr::core::recti(bPadX, bPadY, bannerW - bPadX, contentH - bPadY));
 	}
 	const bool showCarousel = lobbyBannerTextures.size() > 1;
 	const int navBtnW = Scale(30), navBtnH = Scale(46);
 	const int navBtnY = (contentH - navBtnH) / 2;
 	if(btnLobbyBannerPrev) {
-		btnLobbyBannerPrev->setRelativePosition(irr::core::recti(bPadL + Scale(8), navBtnY, bPadL + Scale(8) + navBtnW, navBtnY + navBtnH));
+		btnLobbyBannerPrev->setRelativePosition(irr::core::recti(bPadX + Scale(6), navBtnY, bPadX + Scale(6) + navBtnW, navBtnY + navBtnH));
 		btnLobbyBannerPrev->setVisible(showCarousel);
 		if(wLobbyBannerPanel) wLobbyBannerPanel->bringToFront(btnLobbyBannerPrev);
 	}
 	if(btnLobbyBannerNext) {
-		btnLobbyBannerNext->setRelativePosition(irr::core::recti(bannerW - bPadR - Scale(8) - navBtnW, navBtnY, bannerW - bPadR - Scale(8), navBtnY + navBtnH));
+		btnLobbyBannerNext->setRelativePosition(irr::core::recti(bannerW - bPadX - Scale(6) - navBtnW, navBtnY, bannerW - bPadX - Scale(6), navBtnY + navBtnH));
 		btnLobbyBannerNext->setVisible(showCarousel);
 		if(wLobbyBannerPanel) wLobbyBannerPanel->bringToFront(btnLobbyBannerNext);
 	}
 	if(stLobbyBannerDots) {
-		stLobbyBannerDots->setRelativePosition(irr::core::recti((bPadL + bannerW - bPadR) / 2 - Scale(80), contentH - bPadY - Scale(24), (bPadL + bannerW - bPadR) / 2 + Scale(80), contentH - bPadY - Scale(4)));
+		stLobbyBannerDots->setRelativePosition(irr::core::recti(bannerW / 2 - Scale(80), contentH - bPadY - Scale(22), bannerW / 2 + Scale(80), contentH - bPadY - Scale(2)));
 		stLobbyBannerDots->setVisible(showCarousel);
 		if(wLobbyBannerPanel) wLobbyBannerPanel->bringToFront(stLobbyBannerDots);
 	}
@@ -12081,6 +12081,13 @@ bool Game::MainLoop() {
 				if(!tLobbyCircuits && driver) tLobbyCircuits = driver->getTexture("textures/bg_lobby_circuits.jpg");
 				if(wMainMenu && wMainMenu->isVisible() && tLobbyCircuits) {
 					DrawBackImage(tLobbyCircuits, resized);
+					if(wLobbyBannerPanel && wLobbyBannerPanel->isVisible()) {
+						auto br = wLobbyBannerPanel->getAbsolutePosition();
+						int ix = br.getWidth() * 45 / 1000;
+						int iy = br.getHeight() * 65 / 1000;
+						driver->draw2DRectangle(irr::video::SColor(215, 5, 9, 20),
+							irr::core::recti(br.UpperLeftCorner.X + ix, br.UpperLeftCorner.Y + iy, br.LowerRightCorner.X - ix, br.LowerRightCorner.Y - iy));
+					}
 				} else if(isProfileSectionVisible() && tBgInterfaces) {
 					DrawBackImage(tBgInterfaces, resized);
 				} else {
@@ -12360,9 +12367,14 @@ bool Game::MainLoop() {
 				if(!lobbyOverlayOpen && wLobbyAvatarPanel && wLobbyAvatarPanel->isVisible()) {
 					if(imgLobbyAvatarBg && imgLobbyAvatarBg->getImage()) {
 						auto* bgTex = imgLobbyAvatarBg->getImage();
+						auto ar = imgLobbyAvatarBg->getAbsolutePosition();
+						int aix = ar.getWidth() * 9 / 100;
+						int aiy = ar.getHeight() * 55 / 1000;
+						driver->draw2DRectangle(irr::video::SColor(195, 5, 9, 20),
+							irr::core::recti(ar.UpperLeftCorner.X + aix, ar.UpperLeftCorner.Y + aiy, ar.LowerRightCorner.X - aix, ar.LowerRightCorner.Y - aiy));
 						auto dsz = bgTex->getOriginalSize();
 						if(dsz.Width > 0 && dsz.Height > 0) {
-							imageManager.draw2DImageFilterScaled(bgTex, imgLobbyAvatarBg->getAbsolutePosition(),
+							imageManager.draw2DImageFilterScaled(bgTex, ar,
 								irr::core::recti(0, 0, dsz.Width, dsz.Height), nullptr, nullptr, true);
 						}
 					}
