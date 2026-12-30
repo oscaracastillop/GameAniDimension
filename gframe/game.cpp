@@ -4595,10 +4595,11 @@ void Game::ProcessPendingLoginResult() {
 	std::unordered_map<uint32_t, int> cOrder;
 	std::unordered_map<uint32_t, long long> cPrices;
 	std::vector<UserDeckSlot> dSlots;
+	std::wstring loginNoticeW;
 	{
 		std::lock_guard<epro::mutex> lk(loginResultMutex);
 		ok = loginPendingSuccess;
-		std::wstring loginNoticeW = std::move(s_pendingLoginNotice);
+		loginNoticeW = std::move(s_pendingLoginNotice);
 		s_pendingLoginNotice.clear();
 		userW = loginPendingUser;
 		tokenStr = loginPendingToken;
