@@ -10163,10 +10163,13 @@ void Game::LoadAttendanceEvent() {
 				if(tipo == "CARTA" && passcode > 0) {
 					auto tex = imageManager.GetTextureCard(passcode, ART, false, true);
 					imgAttendanceDayIcon[idx]->setImage(tex ? tex : imageManager.tCover[0]);
+				} else if(tipo == "CARTA_RARA" || tipo == "CARTA_SR") {
+					imgAttendanceDayIcon[idx]->setImage(imageManager.tCover[0]);
 				} else {
 					const char* texPath = "textures/boosters/starships.png";
 					if(tipo == "ORBE") texPath = "textures/orbs/orb_luz.png";
 					else if(tipo == "VIP") texPath = "textures/vip/vip_bronce.png";
+					else if(tipo == "POTENCIADOR") texPath = "textures/boosters/exp.png";
 					bool oldMip = driver->getTextureCreationFlag(irr::video::ETCF_CREATE_MIP_MAPS); driver->setTextureCreationFlag(irr::video::ETCF_CREATE_MIP_MAPS, false); if(auto t = driver->getTexture(texPath)) imgAttendanceDayIcon[idx]->setImage(t); driver->setTextureCreationFlag(irr::video::ETCF_CREATE_MIP_MAPS, oldMip);
 				}
 			}
@@ -10196,7 +10199,8 @@ void Game::ClaimAttendanceDay(int dia) {
 		body["dia"] = dia;
 		auto resp = CallSessionApi("/api/events/attendance/claim", sessionToken, body.dump());
 		if(resp.contains("success") && resp["success"].is_boolean() && resp["success"].get<bool>()) {
-			if(stAttendanceStatus) { stAttendanceStatus->setText(L"\u00A1Premio reclamado! Revisa tu Buz\u00F3n."); stAttendanceStatus->setOverrideColor(irr::video::SColor(255, 52, 211, 153)); }
+			std::string msg = SafeJsonStr(resp, "mensaje", "¡Premio reclamado! Revisa tu Buzón.");
+			if(stAttendanceStatus) { stAttendanceStatus->setText(BufferIO::DecodeUTF8(msg).c_str()); stAttendanceStatus->setOverrideColor(irr::video::SColor(255, 52, 211, 153)); }
 		} else {
 			std::string err = SafeJsonStr(resp, "error", "No se pudo reclamar.");
 			if(stAttendanceStatus) { stAttendanceStatus->setText(BufferIO::DecodeUTF8(err).c_str()); stAttendanceStatus->setOverrideColor(irr::video::SColor(255, 248, 113, 113)); }
