@@ -1345,6 +1345,13 @@ public:
 		std::wstring nombre;
 		std::wstring lider;
 		int nivel{ 1 };
+		long long expProgreso{ 0 };
+		long long expParaSubir{ 2500 };
+		double pctNivel{ 0.0 };
+		int duelosClan{ 0 };
+		int victoriasClan{ 0 };
+		int derrotasClan{ 0 };
+		double winRateClan{ 0.0 };
 		int miembros{ 0 };
 		int maxMiembros{ 30 };
 		int nivelMin{ 1 };
@@ -1773,12 +1780,14 @@ public:
 	irr::gui::IGUIButton* btnClanCreateOpen{ nullptr };
 	irr::gui::IGUIButton* btnClansBack{ nullptr };
 	irr::gui::IGUIStaticText* thClanColClan{ nullptr };
+	irr::gui::IGUIStaticText* thClanColDuels{ nullptr };
 	irr::gui::IGUIStaticText* thClanColLevel{ nullptr };
 	irr::gui::IGUIStaticText* thClanColMembers{ nullptr };
 	irr::gui::IGUIStaticText* thClanColMinLevel{ nullptr };
 	irr::gui::IGUIStaticText* thClanColBonus{ nullptr };
 	irr::gui::IGUIStaticText* thClanColActions{ nullptr };
 	irr::gui::IGUIStaticText* stClanRowName[6]{ nullptr };
+	irr::gui::IGUIStaticText* stClanRowDuels[6]{ nullptr };
 	irr::gui::IGUIStaticText* stClanRowLevel[6]{ nullptr };
 	irr::gui::IGUIStaticText* stClanRowMembers[6]{ nullptr };
 	irr::gui::IGUIStaticText* stClanRowMinLevel[6]{ nullptr };

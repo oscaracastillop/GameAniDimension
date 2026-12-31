@@ -156,6 +156,7 @@ bool MenuHandler::OnEvent(const irr::SEvent& event) {
 				mainGame->isHostingOnline = true;
 				mainGame->HideElement(mainGame->wMainMenu);
 				mainGame->ShowElement(mainGame->wRoomListPlaceholder);
+				ServerLobby::RefreshRooms();
 				break;
 			}
 			case BUTTON_LAN_REFRESH2: {
@@ -373,6 +374,7 @@ bool MenuHandler::OnEvent(const irr::SEvent& event) {
 				mainGame->isHostingOnline = true;
 				mainGame->ShowElement(mainGame->wRoomListPlaceholder);
 				mainGame->ResizeRoomListScreen();
+				ServerLobby::RefreshRooms();
 				break;
 			}
 			case BUTTON_NAV_AVENTURA: {
@@ -1097,6 +1099,7 @@ bool MenuHandler::OnEvent(const irr::SEvent& event) {
 					mainGame->RefreshAdventureMode();
 				} else if(mainGame->isHostingOnline && mainGame->wRoomListPlaceholder) {
 					mainGame->ShowElement(mainGame->wRoomListPlaceholder);
+					ServerLobby::RefreshRooms();
 				} else if(mainGame->wLanWindow) {
 					mainGame->ShowElement(mainGame->wLanWindow);
 				}
@@ -1293,6 +1296,7 @@ bool MenuHandler::OnEvent(const irr::SEvent& event) {
 					mainGame->ShowTopNavBar(true);
 					mainGame->ShowElement(mainGame->wRoomListPlaceholder);
 					mainGame->ResizeRoomListScreen();
+					ServerLobby::RefreshRooms();
 				} else {
 					mainGame->ShowElement(mainGame->wLanWindow);
 				}

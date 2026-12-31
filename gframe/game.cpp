@@ -1564,12 +1564,12 @@ void Game::Initialize() {
 	ebRoomName->setTextAlignment(irr::gui::EGUIA_CENTER, irr::gui::EGUIA_CENTER);
 
 	//show locked rooms checkbox
-	chkShowPassword = irr::gui::CGUICustomCheckBox::addCustomCheckBox(false, env, Scale(642, 55, 1024, 80), wRoomListPlaceholder, CHECK_SHOW_LOCKED_ROOMS, gDataManager->GetSysString(1994).data());
+	chkShowPassword = irr::gui::CGUICustomCheckBox::addCustomCheckBox(true, env, Scale(642, 55, 1024, 80), wRoomListPlaceholder, CHECK_SHOW_LOCKED_ROOMS, gDataManager->GetSysString(1994).data());
 	defaultStrings.emplace_back(chkShowPassword, 1994);
 	((irr::gui::CGUICustomCheckBox*)chkShowPassword)->setColor(roomlistcolor);
 
 	//show active rooms checkbox
-	chkShowActiveRooms = irr::gui::CGUICustomCheckBox::addCustomCheckBox(false, env, Scale(642, 85, 1024, 110), wRoomListPlaceholder, CHECK_SHOW_ACTIVE_ROOMS, gDataManager->GetSysString(1985).data());
+	chkShowActiveRooms = irr::gui::CGUICustomCheckBox::addCustomCheckBox(true, env, Scale(642, 85, 1024, 110), wRoomListPlaceholder, CHECK_SHOW_ACTIVE_ROOMS, gDataManager->GetSysString(1985).data());
 	defaultStrings.emplace_back(chkShowActiveRooms, 1985);
 	((irr::gui::CGUICustomCheckBox*)chkShowActiveRooms)->setColor(roomlistcolor);
 
@@ -6603,12 +6603,13 @@ void Game::PopulateEconomyScreens() {
 	pnlClansTable = makePanel(wClansMenu);
 
 	thClanColClan = env->addStaticText(L"CLAN", irr::core::recti(0, 0, 10, 10), false, false, pnlClansTable);
-	thClanColLevel = env->addStaticText(L"NIVEL", irr::core::recti(0, 0, 10, 10), false, false, pnlClansTable);
+	thClanColDuels = env->addStaticText(L"DUELOS CLAN", irr::core::recti(0, 0, 10, 10), false, false, pnlClansTable);
+	thClanColLevel = env->addStaticText(L"NIVEL / EXP", irr::core::recti(0, 0, 10, 10), false, false, pnlClansTable);
 	thClanColMembers = env->addStaticText(L"MIEMBROS", irr::core::recti(0, 0, 10, 10), false, false, pnlClansTable);
 	thClanColMinLevel = env->addStaticText(L"NIVEL M\u00CDN.", irr::core::recti(0, 0, 10, 10), false, false, pnlClansTable);
 	thClanColBonus = env->addStaticText(L"BONOS", irr::core::recti(0, 0, 10, 10), false, false, pnlClansTable);
 	thClanColActions = env->addStaticText(L"ACCIONES", irr::core::recti(0, 0, 10, 10), false, false, pnlClansTable);
-	for(auto* th : { thClanColClan, thClanColLevel, thClanColMembers, thClanColMinLevel, thClanColBonus, thClanColActions }) {
+	for(auto* th : { thClanColClan, thClanColDuels, thClanColLevel, thClanColMembers, thClanColMinLevel, thClanColBonus, thClanColActions }) {
 		th->setOverrideColor(irr::video::SColor(255, 148, 163, 184));
 		if(loginCardDescFont) th->setOverrideFont(loginCardDescFont);
 	}
@@ -6619,7 +6620,11 @@ void Game::PopulateEconomyScreens() {
 		if(loginCardTitleFont) stClanRowName[r]->setOverrideFont(loginCardTitleFont);
 		else if(loginUiFont) stClanRowName[r]->setOverrideFont(loginUiFont);
 
-		stClanRowLevel[r] = env->addStaticText(L"", irr::core::recti(0, 0, 10, 10), false, false, pnlClansTable);
+		stClanRowDuels[r] = env->addStaticText(L"", irr::core::recti(0, 0, 10, 10), false, true, pnlClansTable);
+		stClanRowDuels[r]->setOverrideColor(irr::video::SColor(255, 250, 204, 21));
+		if(loginCardDescFont) stClanRowDuels[r]->setOverrideFont(loginCardDescFont);
+
+		stClanRowLevel[r] = env->addStaticText(L"", irr::core::recti(0, 0, 10, 10), false, true, pnlClansTable);
 		stClanRowLevel[r]->setOverrideColor(irr::video::SColor(255, 226, 232, 240));
 		if(loginCardDescFont) stClanRowLevel[r]->setOverrideFont(loginCardDescFont);
 
@@ -8074,15 +8079,17 @@ void Game::ResizeEconomyScreens() {
 			pnlClansTable->setRelativePosition(irr::core::recti(pad, gridTop, W - pad, gridTop + tableH));
 
 			const irr::s32 tw = W - 2 * pad;
-			const irr::s32 levelW = Scale(90);
-			const irr::s32 memW = Scale(90);
-			const irr::s32 minLvlW = Scale(90);
-			const irr::s32 bonusW = Scale(110);
+			const irr::s32 duelsW = Scale(155);
+			const irr::s32 levelW = Scale(148);
+			const irr::s32 memW = Scale(78);
+			const irr::s32 minLvlW = Scale(80);
+			const irr::s32 bonusW = Scale(96);
 			const irr::s32 actionsW = Scale(190);
-			const irr::s32 clanNameW = std::max(Scale(140), tw - levelW - memW - minLvlW - bonusW - actionsW - Scale(24));
+			const irr::s32 clanNameW = std::max(Scale(140), tw - duelsW - levelW - memW - minLvlW - bonusW - actionsW - Scale(24));
 
 			irr::s32 x0 = Scale(10);
-			irr::s32 x1 = x0 + clanNameW;
+			irr::s32 xd = x0 + clanNameW;
+			irr::s32 x1 = xd + duelsW;
 			irr::s32 x2 = x1 + levelW;
 			irr::s32 x3 = x2 + memW;
 			irr::s32 x4 = x3 + minLvlW;
@@ -8090,7 +8097,8 @@ void Game::ResizeEconomyScreens() {
 
 			irr::s32 thY = Scale(8);
 			irr::s32 thH = Scale(22);
-			if(thClanColClan) thClanColClan->setRelativePosition(irr::core::recti(x0, thY, x1 - 4, thY + thH));
+			if(thClanColClan) thClanColClan->setRelativePosition(irr::core::recti(x0, thY, xd - 4, thY + thH));
+			if(thClanColDuels) thClanColDuels->setRelativePosition(irr::core::recti(xd, thY, x1 - 4, thY + thH));
 			if(thClanColLevel) thClanColLevel->setRelativePosition(irr::core::recti(x1, thY, x2 - 4, thY + thH));
 			if(thClanColMembers) thClanColMembers->setRelativePosition(irr::core::recti(x2, thY, x3 - 4, thY + thH));
 			if(thClanColMinLevel) thClanColMinLevel->setRelativePosition(irr::core::recti(x3, thY, x4 - 4, thY + thH));
@@ -8103,7 +8111,8 @@ void Game::ResizeEconomyScreens() {
 
 			for(int r = 0; r < 6; ++r) {
 				irr::s32 ry = rowsStartY + r * rowH;
-				if(stClanRowName[r]) stClanRowName[r]->setRelativePosition(irr::core::recti(x0, ry + Scale(2), x1 - 4, ry + rowH - 2));
+				if(stClanRowName[r]) stClanRowName[r]->setRelativePosition(irr::core::recti(x0, ry + Scale(2), xd - 4, ry + rowH - 2));
+				if(stClanRowDuels[r]) stClanRowDuels[r]->setRelativePosition(irr::core::recti(xd, ry + Scale(2), x1 - 4, ry + rowH - 2));
 				if(stClanRowLevel[r]) stClanRowLevel[r]->setRelativePosition(irr::core::recti(x1, ry + Scale(2), x2 - 4, ry + rowH - 2));
 				if(stClanRowMembers[r]) stClanRowMembers[r]->setRelativePosition(irr::core::recti(x2, ry + Scale(2), x3 - 4, ry + rowH - 2));
 				if(stClanRowMinLevel[r]) stClanRowMinLevel[r]->setRelativePosition(irr::core::recti(x3, ry + Scale(2), x4 - 4, ry + rowH - 2));
@@ -8165,8 +8174,8 @@ void Game::ResizeEconomyScreens() {
 			stClanDetailName->setRelativePosition(irr::core::recti(Scale(14), Scale(10), W - 2 * pad - Scale(290), Scale(34)));
 			stClanDetailBadges->setRelativePosition(irr::core::recti(W - 2 * pad - Scale(280), Scale(10), W - 2 * pad - Scale(14), Scale(34)));
 			stClanDetailSummary->setRelativePosition(irr::core::recti(Scale(14), Scale(36), W - 2 * pad - Scale(14), Scale(58)));
-			stClanDetailBonuses->setRelativePosition(irr::core::recti(Scale(14), Scale(60), (W - 2 * pad) * 55 / 100, Scale(82)));
-			stClanDetailExpInfo->setRelativePosition(irr::core::recti((W - 2 * pad) * 55 / 100, Scale(60), W - 2 * pad - Scale(14), Scale(82)));
+			stClanDetailBonuses->setRelativePosition(irr::core::recti(Scale(14), Scale(60), (W - 2 * pad) * 38 / 100, Scale(82)));
+			stClanDetailExpInfo->setRelativePosition(irr::core::recti((W - 2 * pad) * 38 / 100, Scale(60), W - 2 * pad - Scale(14), Scale(82)));
 		}
 		curY += sumH + Scale(10);
 
@@ -10664,6 +10673,13 @@ void Game::OpenClansMenu(const std::wstring& search) {
 				it.expPct = c.value("PorcentajeExp", 0.0);
 				it.ssPct = c.value("PorcentajeStarShips", 0.0);
 				it.luckPct = c.value("PorcentajeSuerte", 0.0);
+				it.expProgreso = c.value("ExpProgresoNivel", c.value("Experiencia", 0LL));
+				it.expParaSubir = c.value("ExpParaSubir", c.value("ExpSiguienteNivel", 2500LL));
+				it.pctNivel = c.value("PorcentajeNivel", 0.0);
+				it.duelosClan = SafeJsonInt(c, "DuelosClan", 0);
+				it.victoriasClan = SafeJsonInt(c, "VictoriasClan", 0);
+				it.derrotasClan = SafeJsonInt(c, "DerrotasClan", 0);
+				it.winRateClan = c.value("WinRateClan", 0.0);
 				it.solicitudPendiente = c.value("SolicitudPendiente", false);
 				clanList.push_back(it);
 			}
@@ -10698,8 +10714,16 @@ void Game::RefreshClansPage() {
 				stClanRowName[r]->setText(epro::format(L"{}\nL\u00EDder: {}", it.nombre, it.lider).c_str());
 				stClanRowName[r]->setVisible(true);
 			}
+			if(stClanRowDuels[r]) {
+				stClanRowDuels[r]->setText(epro::format(L"{} ({}V/{}D)\nWR: {:.1f}%", it.duelosClan, it.victoriasClan, it.derrotasClan, it.winRateClan).c_str());
+				stClanRowDuels[r]->setVisible(true);
+			}
 			if(stClanRowLevel[r]) {
-				stClanRowLevel[r]->setText(epro::format(L"Nv. {} / 50", it.nivel).c_str());
+				if(it.nivel >= 50) {
+					stClanRowLevel[r]->setText(L"Nv. 50 / 50\nEXP: M\u00C1X");
+				} else {
+					stClanRowLevel[r]->setText(epro::format(L"Nv. {} / 50\n{} / {} ({:.1f}%)", it.nivel, it.expProgreso, it.expParaSubir, it.pctNivel).c_str());
+				}
 				stClanRowLevel[r]->setVisible(true);
 			}
 			if(stClanRowMembers[r]) {
@@ -10736,6 +10760,7 @@ void Game::RefreshClansPage() {
 			}
 		} else {
 			if(stClanRowName[r]) stClanRowName[r]->setVisible(false);
+			if(stClanRowDuels[r]) stClanRowDuels[r]->setVisible(false);
 			if(stClanRowLevel[r]) stClanRowLevel[r]->setVisible(false);
 			if(stClanRowMembers[r]) stClanRowMembers[r]->setVisible(false);
 			if(stClanRowMinLevel[r]) stClanRowMinLevel[r]->setVisible(false);
@@ -10765,8 +10790,13 @@ void Game::OpenClanDetail(int clanId) {
 		int lvl = SafeJsonInt(c, "Nivel", 1);
 		int miemb = SafeJsonInt(c, "TotalMiembros", 1);
 		int maxM = SafeJsonInt(c, "MaxMiembros", 30);
-		long long expActual = c.value("Experiencia", 0LL);
-		long long expSiguiente = c.value("ExpSiguienteNivel", 2500LL);
+		long long expActual = c.value("ExpProgresoNivel", c.value("Experiencia", 0LL));
+		long long expSiguiente = c.value("ExpParaSubir", c.value("ExpSiguienteNivel", 2500LL));
+		double pctNivel = c.value("PorcentajeNivel", 0.0);
+		int duelosClan = SafeJsonInt(c, "DuelosClan", 0);
+		int victoriasClan = SafeJsonInt(c, "VictoriasClan", 0);
+		int derrotasClan = SafeJsonInt(c, "DerrotasClan", 0);
+		double winRateClan = c.value("WinRateClan", 0.0);
 		int minLvl = SafeJsonInt(c, "NivelMinimoIngreso", 1);
 		double expP = c.value("PorcentajeExp", 0.0);
 		double ssP = c.value("PorcentajeStarShips", 0.0);
@@ -10780,7 +10810,10 @@ void Game::OpenClanDetail(int clanId) {
 		if(stClanDetailBadges) stClanDetailBadges->setText(epro::format(L"[Nv. {} / 50]  [{}/{} miembros]", lvl, miemb, maxM).c_str());
 		if(stClanDetailSummary) stClanDetailSummary->setText(desc.c_str());
 		if(stClanDetailBonuses) stClanDetailBonuses->setText(epro::format(L"Bonificaciones: EXP +{:.1f}% \u2022 StarShips +{:.1f}% \u2022 Luck +{:.1f}%", expP, ssP, luckP).c_str());
-		if(stClanDetailExpInfo) stClanDetailExpInfo->setText(epro::format(L"EXP Clan: {} / {} \u2022 Nivel m\u00EDn. ingreso: {}", expActual, expSiguiente, minLvl).c_str());
+		if(stClanDetailExpInfo) {
+			std::wstring expTxt = (lvl >= 50) ? L"M\u00C1X" : epro::format(L"{} / {} ({:.1f}%)", expActual, expSiguiente, pctNivel);
+			stClanDetailExpInfo->setText(epro::format(L"EXP Clan: {} \u2022 M\u00EDn. Nv: {} \u2022 Duelos Clan: {} ({}V/{}D \u2022 {:.1f}% WR)", expTxt, minLvl, duelosClan, victoriasClan, derrotasClan, winRateClan).c_str());
+		}
 
 		if(btnClanDetailLeave) btnClanDetailLeave->setVisible(myClanId == clanId);
 		if(btnClanDetailRequest) {
